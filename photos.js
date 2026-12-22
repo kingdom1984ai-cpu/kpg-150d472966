@@ -6,9 +6,15 @@ window.GALLERY_CONFIG = {
   // 写真の追加・入替が再公開なしで反映されます。空のままなら下の photos 一覧を使用。
   driveApiKey: ""
 };
+/* 年度ごとに editions へ1ブロック追加します(過去年度もそのまま閲覧可能)。
+ * showCredits: false = 審査中(作品番号のみ) / true = 制作者名・受賞結果を表示
+ * 写真は "ファイルID" のほか、審査後は { id:"…", creator:"制作者名", award:"受賞結果" } でも書けます。 */
 window.GALLERY_DATA = {
   title: "KINGDOM PHOTO GALLERY",
-  edition: "2026",
+  current: "2026",
+  editions: [{
+  year: "2026",
+  showCredits: false,
   departments: [
     { id: "cut", en: "Cut Creation", name: "カットクリエイション", folderId: "1oSEVRNcd8IjzgDgfW_IVFIG3Pr91Teby",
       photos: [
@@ -31,4 +37,5 @@ window.GALLERY_DATA = {
         "1sjA3GVVkIDwXUB-RDNXRuDsQNqLAmr1v","1K6DgF2zVMqCM-Gm3a0xgWtmF_JzGNf20","1j4mNLrpyDoWREO6U2XK5rrVK3dLBJBdA"
       ] }
   ]
+}]
 };
