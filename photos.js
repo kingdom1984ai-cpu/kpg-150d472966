@@ -1,4 +1,4 @@
-/* KINGDOM PHOTO GALLERY — データ定義(毎年ここを更新します)
+/* KINGDOM PHOTO CONTEST — データ定義(毎年ここを更新します)
  * 写真は Google Drive の「リンクを知っている全員」共有フォルダから読み込みます。
  * 写真を差し替えるだけで済ませたい場合は README の「自動同期(任意)」を参照。 */
 window.GALLERY_CONFIG = {
@@ -10,7 +10,7 @@ window.GALLERY_CONFIG = {
  * showCredits: false = 審査中(作品番号のみ) / true = 制作者名・受賞結果を表示
  * 写真は "ファイルID" のほか、審査後は { id:"…", creator:"制作者名", award:"受賞結果" } でも書けます。 */
 window.GALLERY_DATA = {
-  title: "KINGDOM PHOTO GALLERY",
+  title: "KINGDOM PHOTO CONTEST",
   current: "2026",
   editions: [{
   year: "2026",

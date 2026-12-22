@@ -1,4 +1,4 @@
-# KINGDOM PHOTO GALLERY
+# KINGDOM PHOTO CONTEST
 
 静的Webアプリ(HTML+JS、サーバー不要)。写真は Google Drive の「リンクを知っている全員」フォルダから表示。
 URLを知っている人だけが閲覧(Googleアカウント・パスワード不要)。検索エンジンには登録されないよう設定(noindex・robots.txt)。
