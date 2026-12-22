@@ -36,7 +36,8 @@ figure .ph.loaded{aspect-ratio:auto;background:none}
 figure img{display:block;width:100%;height:auto;opacity:0;transition:opacity .5s}
 figure .ph.loaded img{opacity:1}
 figure:hover img{opacity:.92}
-figcaption{font:10px/1 var(--sans);letter-spacing:.24em;color:var(--mute);padding:9px 0 0}
+figcaption{font:600 16px/1 var(--serif);letter-spacing:.14em;color:var(--ink);padding:12px 0 0}
+figcaption i{font:11px/1 var(--sans);font-style:normal;font-weight:400;letter-spacing:.12em;color:#555;margin-left:10px}
 .note{text-align:center;color:var(--mute);font-size:12px;padding:60px 20px;letter-spacing:.1em}
 footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacing:.3em;padding:0 0 48px}
 /* lightbox */
@@ -47,9 +48,10 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
 #lb img.drag{transition:none}
 #lb .ui{position:absolute;color:#fff;font:11px/1 var(--sans);letter-spacing:.3em;transition:opacity .3s}
 #lb.hideui .ui{opacity:0;pointer-events:none}
-#lb .cnt{top:calc(20px + env(safe-area-inset-top));left:22px}
+#lb .cnt{top:calc(16px + env(safe-area-inset-top));left:22px;font:600 22px/1 var(--serif);letter-spacing:.14em;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+#lb .cnt small{font:12px/1 var(--sans);letter-spacing:.2em;opacity:.75;margin-left:10px}
 #lb .capt{bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;opacity:.8;pointer-events:none}
-#lb .dep{top:calc(20px + env(safe-area-inset-top));left:0;right:0;text-align:center;opacity:.6;pointer-events:none}
+#lb .dep{top:calc(24px + env(safe-area-inset-top));left:0;right:0;text-align:center;opacity:.6;pointer-events:none}
 #lb button{appearance:none;background:none;border:0;color:#fff;cursor:pointer}
 #lb .x{top:calc(8px + env(safe-area-inset-top));right:8px;width:48px;height:48px;font-size:22px;font-weight:200}
 #lb .nav{top:50%;transform:translateY(-50%);width:64px;height:120px;font-size:26px;font-weight:200;opacity:.7}
@@ -152,10 +154,9 @@ function selectDep(i,push){
   state.dep=i;buildTabs();render();window.scrollTo(0,0);
   if(push)history.replaceState(null,"",hash(i));
 }
-function caption(p,idx){
-  var s=pad(idx+1);
-  if(D.showCredits){if(p.creator)s+="  ·  "+p.creator;if(p.award)s+="  ·  "+p.award}
-  return s;
+function caption(c,p,idx){
+  c.textContent="No. "+pad(idx+1);
+  if(D.showCredits){var t=[p.creator,p.award].filter(Boolean).join("  ·  ");if(t){var i=document.createElement("i");i.textContent=t;c.appendChild(i)}}
 }
 function render(){
   var d=D.departments[state.dep],g=$("grid");g.innerHTML="";
@@ -168,7 +169,7 @@ function render(){
     var f=document.createElement("figure"),ph=document.createElement("span"),im=document.createElement("img"),c=document.createElement("figcaption");
     ph.className="ph";if(dims[id]){ph.style.aspectRatio=dims[id];}
     im.alt=d.en+" "+pad(idx+1);im.decoding="async";im.loading=idx<8?"eager":"lazy";
-    ph.appendChild(im);f.appendChild(ph);c.textContent=caption(p,idx);f.appendChild(c);
+    ph.appendChild(im);f.appendChild(ph);caption(c,p,idx);f.appendChild(c);
     load(im,id,w,function(){ph.classList.add("loaded");ph.style.aspectRatio="";if(im.naturalWidth){dims[id]=im.naturalWidth/im.naturalHeight;saveDims()}});
     f.onclick=function(){openLB(idx)};gcols[idx%state.cols].appendChild(f);
   });
@@ -186,7 +187,7 @@ function show(i){
   load(lbimg,id,1200,function(){lbimg.style.opacity=1;if(mine!==cur)return;
     var hi=new Image();hi.onload=function(){if(mine===cur){lbimg.src=hi.src}};
     hi.src=SRC[0](id,lbw());});
-  $("lbcnt").textContent=pad(cur+1)+" / "+pad(L.length);
+  $("lbcnt").innerHTML="";$("lbcnt").appendChild(document.createTextNode("No. "+pad(cur+1)));var sm=document.createElement("small");sm.textContent="/ "+pad(L.length);$("lbcnt").appendChild(sm);
   $("lbcap").textContent=D.showCredits?[L[cur].creator,L[cur].award].filter(Boolean).join("  ·  "):"";
   $("lbdep").textContent=D.departments[state.dep].en.toUpperCase();
   [cur+1,cur-1].forEach(function(k){var p=new Image();p.src=SRC[0](L[(k+L.length)%L.length].id,1200)});
