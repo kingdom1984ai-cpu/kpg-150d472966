@@ -14,13 +14,14 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-
 header.top{padding:56px 24px 28px;text-align:center}
 header.top .ed{font:11px/1 var(--sans);letter-spacing:.5em;color:var(--mute);margin-bottom:18px;padding-left:.5em}
 header.top h1{font:400 clamp(26px,5.4vw,54px)/1.1 var(--serif);letter-spacing:.28em;padding-left:.28em}
-.bar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--ink);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px;min-height:54px}
+.bar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--ink);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px 0 12px;min-height:58px}
 .years{margin-top:20px;font:11px/1 var(--sans);letter-spacing:.3em}.years a{color:var(--mute);text-decoration:none;margin:0 10px;padding-bottom:4px;cursor:pointer}.years a.on{color:var(--ink);border-bottom:1px solid var(--ink)}
-.tabs{display:flex;gap:28px;overflow-x:auto;scrollbar-width:none}
+.tabs{display:flex;gap:8px;align-self:stretch;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tab{appearance:none;background:none;border:0;cursor:pointer;color:var(--mute);font:11px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;padding:20px 0 18px;border-bottom:1px solid transparent;white-space:nowrap}
-.tab small{margin-left:8px;font-size:10px;letter-spacing:.1em}
-.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab{appearance:none;background:none;border:0;border-top:3px solid var(--c,#999);cursor:pointer;color:#555;font:11px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;padding:16px 16px 14px;white-space:nowrap;margin:0;transition:background .2s,color .2s}
+.tab:not([aria-selected=true]):hover{background:#f4f4f4}
+.tab small{margin-left:8px;opacity:.8;font-size:10px;letter-spacing:.1em}
+.tab[aria-selected=true]{background:var(--c);color:#fff}
 .tab .jp{display:block;font-size:10px;letter-spacing:.12em;margin-top:7px;text-transform:none}
 .cols{display:flex;align-items:center;gap:4px;flex:none}
 .cols span{font:10px/1 var(--sans);letter-spacing:.2em;color:var(--mute);margin-right:8px}
@@ -36,7 +37,7 @@ figure .ph.loaded{aspect-ratio:auto;background:none}
 figure img{display:block;width:100%;height:auto;opacity:0;transition:opacity .5s}
 figure .ph.loaded img{opacity:1}
 figure:hover img{opacity:.92}
-figcaption{font:600 16px/1 var(--serif);letter-spacing:.14em;color:var(--ink);padding:12px 0 0}
+figcaption{font:600 16px/1 var(--serif);letter-spacing:.14em;color:var(--accent,var(--ink));padding:12px 0 0}
 figcaption i{font:11px/1 var(--sans);font-style:normal;font-weight:400;letter-spacing:.12em;color:#555;margin-left:10px}
 .note{text-align:center;color:var(--mute);font-size:12px;padding:60px 20px;letter-spacing:.1em}
 footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacing:.3em;padding:0 0 48px}
@@ -59,7 +60,7 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
 #lb .prev{left:0}#lb .next{right:0}
 @media (hover:none){#lb .nav{display:none}}
 #lb .spin{top:50%;left:50%;transform:translate(-50%,-50%);opacity:.5}
-@media (max-width:640px){header.top{padding:36px 16px 20px}.bar{padding:0 12px}.tabs{gap:20px}.cols span{display:none}:root{--gap:8px}}
+@media (max-width:640px){header.top{padding:36px 16px 20px}.bar{padding:0 12px}.tabs{gap:4px;flex:1;min-width:0}.tab{padding:14px 8px 12px;letter-spacing:.1em;font-size:10px}.tab small{display:none}.tab .jp{font-size:9px;letter-spacing:.04em}.cols button{width:26px}.cols span{display:none}:root{--gap:8px}}
 </style>
 </head>
 <body>
@@ -146,7 +147,7 @@ function buildTabs(){
     var b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",i===state.dep);
     b.innerHTML="";var s=document.createElement("span");s.textContent=d.en;var sm=document.createElement("small");sm.textContent=d.photos.length;s.appendChild(sm);
     var jp=document.createElement("span");jp.className="jp";jp.textContent=d.name;b.appendChild(s);b.appendChild(jp);
-    b.onclick=function(){selectDep(i,true)};t.appendChild(b);
+    b.style.setProperty("--c",d.color||"#111");b.onclick=function(){selectDep(i,true)};t.appendChild(b);
   });
 }
 function hash(dep,n){return "#"+D.year+"/"+D.departments[dep].id+(n?"/"+n:"")}
@@ -159,6 +160,7 @@ function caption(c,p,idx){
   if(D.showCredits){var t=[p.creator,p.award].filter(Boolean).join("  ·  ");if(t){var i=document.createElement("i");i.textContent=t;c.appendChild(i)}}
 }
 function render(){
+  document.documentElement.style.setProperty("--accent",D.departments[state.dep].color||"#111");
   var d=D.departments[state.dep],g=$("grid");g.innerHTML="";
   /* 作品番号の順に左→右へ並べる(列ごとに振り分け) */
   var gcols=[];for(var ci=0;ci<state.cols;ci++){var gc=document.createElement("div");gc.className="gcol";g.appendChild(gc);gcols.push(gc)}

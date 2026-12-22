@@ -16,7 +16,7 @@ window.GALLERY_DATA = {
   year: "2026",
   showCredits: false,
   departments: [
-    { id: "cut", en: "Cut Creation", name: "カットクリエイション", folderId: "1oSEVRNcd8IjzgDgfW_IVFIG3Pr91Teby",
+    { id: "cut", color: "#a3182a", en: "Cut Creation", name: "カットクリエイション", folderId: "1oSEVRNcd8IjzgDgfW_IVFIG3Pr91Teby",
       photos: [
         "1hsr0aQQYFLNwluhnq4-BeaE20EsP1rOX","1_Mfd29ZYy2quB9bRKrkL9cukt9ld73-m","1SpVlVoFwnaWkeOMijNaAqFvkzciYuPrt",
         "14_T--lBtb3OPcA0LnzIOyNmPEdh32Iyw","1CbP-R4RRph1cE7QTK3_FlEVQbPR-gIuu","11z7JHAIHzKcE7Vy_v46Ck731A4giU98W",
@@ -24,7 +24,7 @@ window.GALLERY_DATA = {
         "1OewktgfLqvKre5ycSjZHWdF_IEIRcA7h","1odeqxUHzOvEVWc09jDA_72mMB8Bsk_Un","1uIgDkmZWO8wB_ImPt0QxLbipk63w2pEc",
         "1BvUb2Ek4zBQL9bULK3NXP-b1NRFjw8YG","1SVMKsn8FgGyp786cw_99MyBxtis_lOBo"
       ] },
-    { id: "art", en: "Artistic", name: "アーティスティック", folderId: "1qf4gi3zURjUy_pNOthdnL8tmjmqAWgfo",
+    { id: "art", color: "#1d3a8a", en: "Artistic", name: "アーティスティック", folderId: "1qf4gi3zURjUy_pNOthdnL8tmjmqAWgfo",
       photos: [
         "1Vbv_hXoRXCZJFI-eucFliJzHTY4ElrhP","1ez7XOQICP2KpNaaDWndrPUZKO1E9MHAP","1CFyRJ8Mns-7Jjbm8gVfGwLMgSgCr_VlD",
         "16ZCRvTmLnBrlDSAGXFbjl6gOahYA1DH8","1lvuN7n2AEfwXeg84vVTmTzQ8FZUruLTg","1RUmM6bz0rju015A7Q-DRVss_q0ZJfEnA",
