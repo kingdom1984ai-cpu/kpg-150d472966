@@ -87,7 +87,7 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
 var ALL=window.GALLERY_DATA,C=window.GALLERY_CONFIG||{};
 var D=null;
 var PALETTE=["#a3182a","#1d3a8a","#0f6b4f","#8a5a00"];
-function depColor(d){return d.color||PALETTE[ALL.editions[0].departments.indexOf(d)%PALETTE.length]||"#111"} /* 表示中の年度 */
+function depColor(d){if(d.color)return d.color;for(var i=0;i<ALL.editions.length;i++){var k=ALL.editions[i].departments.indexOf(d);if(k>=0)return PALETTE[k%PALETTE.length]}return "#111"} /* 表示中の年度 */
 /* 写真は "ID" でも {id,creator,award} でも可。内部では常にオブジェクトに揃える */
 ALL.editions.forEach(function(ed){ed.departments.forEach(function(d){
   d.photos=d.photos.map(function(p){return typeof p==="string"?{id:p}:p});
