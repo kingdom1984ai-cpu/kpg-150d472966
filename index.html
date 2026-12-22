@@ -28,7 +28,8 @@ header.top h1{font:400 clamp(26px,5.4vw,54px)/1.1 var(--serif);letter-spacing:.2
 .cols button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
 .cols button.hide{display:none}
 main{padding:var(--gap) var(--gap) 80px;max-width:2200px;margin:0 auto}
-.grid{column-count:var(--cols);column-gap:var(--gap)}
+.grid{display:flex;gap:var(--gap);align-items:flex-start}
+.gcol{flex:1 1 0;min-width:0}
 figure{break-inside:avoid;margin:0 0 calc(var(--gap)*1.4);cursor:zoom-in}
 figure .ph{background:#f3f3f3;display:block;width:100%;aspect-ratio:4/5;position:relative;overflow:hidden}
 figure .ph.loaded{aspect-ratio:auto;background:none}
@@ -127,6 +128,7 @@ function setCols(n){
   state.cols=n;document.documentElement.style.setProperty("--cols",n);
   try{localStorage.setItem("kpg-cols"+(isMobile()?"-m":""),n)}catch(e){}
   Array.prototype.forEach.call($("cols").querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",+b.dataset.n===n)});
+  if(D)render();
 }
 function buildCols(){
   var box=$("cols"),max=isMobile()?3:6,min=1;
@@ -157,6 +159,8 @@ function caption(p,idx){
 }
 function render(){
   var d=D.departments[state.dep],g=$("grid");g.innerHTML="";
+  /* 作品番号の順に左→右へ並べる(列ごとに振り分け) */
+  var gcols=[];for(var ci=0;ci<state.cols;ci++){var gc=document.createElement("div");gc.className="gcol";g.appendChild(gc);gcols.push(gc)}
   $("note").hidden=d.photos.length>0;$("note").textContent="作品がまだ登録されていません";
   var w=state.cols>=5?500:state.cols>=3?800:1100;
   d.photos.forEach(function(p,idx){
@@ -166,7 +170,7 @@ function render(){
     im.alt=d.en+" "+pad(idx+1);im.decoding="async";im.loading=idx<8?"eager":"lazy";
     ph.appendChild(im);f.appendChild(ph);c.textContent=caption(p,idx);f.appendChild(c);
     load(im,id,w,function(){ph.classList.add("loaded");ph.style.aspectRatio="";if(im.naturalWidth){dims[id]=im.naturalWidth/im.naturalHeight;saveDims()}});
-    f.onclick=function(){openLB(idx)};g.appendChild(f);
+    f.onclick=function(){openLB(idx)};gcols[idx%state.cols].appendChild(f);
   });
 }
 
