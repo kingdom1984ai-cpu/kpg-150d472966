@@ -80,12 +80,14 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
   <button class="ui nav next" id="lbn" aria-label="次へ">&#8594;</button>
 </div>
 
-<script src="photos.js"></script>
+<script src="photos.js?v=20261222b"></script>
 <script>
 (function(){
 "use strict";
 var ALL=window.GALLERY_DATA,C=window.GALLERY_CONFIG||{};
-var D=null; /* 表示中の年度 */
+var D=null;
+var PALETTE=["#a3182a","#1d3a8a","#0f6b4f","#8a5a00"];
+function depColor(d){return d.color||PALETTE[ALL.editions[0].departments.indexOf(d)%PALETTE.length]||"#111"} /* 表示中の年度 */
 /* 写真は "ID" でも {id,creator,award} でも可。内部では常にオブジェクトに揃える */
 ALL.editions.forEach(function(ed){ed.departments.forEach(function(d){
   d.photos=d.photos.map(function(p){return typeof p==="string"?{id:p}:p});
@@ -147,7 +149,7 @@ function buildTabs(){
     var b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",i===state.dep);
     b.innerHTML="";var s=document.createElement("span");s.textContent=d.en;var sm=document.createElement("small");sm.textContent=d.photos.length;s.appendChild(sm);
     var jp=document.createElement("span");jp.className="jp";jp.textContent=d.name;b.appendChild(s);b.appendChild(jp);
-    b.style.setProperty("--c",d.color||"#111");b.onclick=function(){selectDep(i,true)};t.appendChild(b);
+    b.style.setProperty("--c",depColor(d));b.onclick=function(){selectDep(i,true)};t.appendChild(b);
   });
 }
 function hash(dep,n){return "#"+D.year+"/"+D.departments[dep].id+(n?"/"+n:"")}
@@ -160,7 +162,7 @@ function caption(c,p,idx){
   if(D.showCredits){var t=[p.creator,p.award].filter(Boolean).join("  ·  ");if(t){var i=document.createElement("i");i.textContent=t;c.appendChild(i)}}
 }
 function render(){
-  document.documentElement.style.setProperty("--accent",D.departments[state.dep].color||"#111");
+  document.documentElement.style.setProperty("--accent",depColor(D.departments[state.dep]));
   var d=D.departments[state.dep],g=$("grid");g.innerHTML="";
   /* 作品番号の順に左→右へ並べる(列ごとに振り分け) */
   var gcols=[];for(var ci=0;ci<state.cols;ci++){var gc=document.createElement("div");gc.className="gcol";g.appendChild(gc);gcols.push(gc)}
