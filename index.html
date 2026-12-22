@@ -80,13 +80,13 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
   <button class="ui nav next" id="lbn" aria-label="次へ">&#8594;</button>
 </div>
 
-<script src="photos.js?v=20261222b"></script>
+<script src="photos.js?v=20261222c"></script>
 <script>
 (function(){
 "use strict";
 var ALL=window.GALLERY_DATA,C=window.GALLERY_CONFIG||{};
 var D=null;
-var PALETTE=["#a3182a","#1d3a8a","#0f6b4f","#8a5a00"];
+var PALETTE=["#a3182a"];
 function depColor(d){if(d.color)return d.color;for(var i=0;i<ALL.editions.length;i++){var k=ALL.editions[i].departments.indexOf(d);if(k>=0)return PALETTE[k%PALETTE.length]}return "#111"} /* 表示中の年度 */
 /* 写真は "ID" でも {id,creator,award} でも可。内部では常にオブジェクトに揃える */
 ALL.editions.forEach(function(ed){ed.departments.forEach(function(d){
