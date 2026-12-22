@@ -1,6 +1,8 @@
 /* KINGDOM PHOTO CONTEST — データ定義(毎年ここを更新します)
  * 写真は Google Drive の「リンクを知っている全員」共有フォルダから読み込みます。
  * 写真を差し替えるだけで済ませたい場合は README の「自動同期(任意)」を参照。 */
+/* 採点システム(Apps Script)の公開URL。認証情報ではなく、トークンがないと何も操作できない。 */
+window.SCORING_CONFIG = { endpoint: "" };
 window.GALLERY_CONFIG = {
   // 任意: Google Drive API キー(無料)。設定するとDriveフォルダの内容を自動取得し、
   // 写真の追加・入替が再公開なしで反映されます。空のままなら下の photos 一覧を使用。
