@@ -81,12 +81,12 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
 
 <script>
 /* 古い版が端末に残らないための確認: 開いたとき・画面に戻ったときに最新版か調べ、違えば読み込み直す */
-var PAGE_BUILD="20261223b";
+var PAGE_BUILD="20261223c";
 (function(){function chk(){fetch(location.pathname+"?x="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/PAGE_BUILD="(\w+)"/);if(m&&m[1]!==PAGE_BUILD)location.replace(location.pathname+"?r="+Date.now()+location.hash)}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();
 </script>
-<script src="photos.js?v=20261223b"></script>
-<script src="zoom.js?v=20261223b"></script>
+<script src="photos.js?v=20261223c"></script>
+<script src="zoom.js?v=20261223c"></script>
 <script>
 (function(){
 "use strict";

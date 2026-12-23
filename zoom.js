@@ -2,7 +2,7 @@
  * 公開ギャラリー(index.html)と採点画面(scoring.js)で共通に使う。 */
 (function () {
   var css = ".kz-box{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;display:none;align-items:center;gap:10px;background:rgba(0,0,0,.62);color:#fff;padding:8px 14px;border-radius:24px;font:12px/1 sans-serif;letter-spacing:.06em;touch-action:none;user-select:none;-webkit-user-select:none}" +
-    ".max .kz-box{display:flex}.kz-box input{width:min(46vw,260px);accent-color:#fff;height:28px;margin:0}.kz-box b{font-weight:400;font-size:18px;line-height:1;cursor:pointer;padding:2px 4px}.kz-box span{min-width:3.2em;text-align:right}";
+    ".max .kz-box{display:flex}.kz-box input{width:min(46vw,260px);accent-color:#fff;height:28px;margin:0}.kz-box b{font-weight:400;font-size:18px;line-height:1;cursor:pointer;padding:2px 4px}.kz-box span{min-width:3.2em;text-align:right}.kz-zoomed .stage,.kz-zoomed img,.kz-zoomed #stage{cursor:grab!important}.kz-drag .stage,.kz-drag img,.kz-drag #stage{cursor:grabbing!important}.max .stage img,.max #stage img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}";
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   function hi(img) { /* 拡大時に高解像度へ切り替える(写真ごとに1回) */
     var id = img.dataset.id; if (!id || img.dataset.hid === id) return; img.dataset.hid = id;
@@ -14,12 +14,13 @@
     var lab = document.createElement("span"), mi = document.createElement("b"), pl = document.createElement("b"); mi.textContent = "−"; pl.textContent = "+";
     var box = document.createElement("div"); box.className = "kz-box"; box.appendChild(mi); box.appendChild(sl); box.appendChild(pl); box.appendChild(lab);
     ["pointerdown", "pointerup", "pointermove", "click", "wheel", "touchstart"].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
-    host.appendChild(box); img.style.transition = "none"; img.style.willChange = "transform";
+    host.appendChild(box); img.style.transition = "none"; img.style.willChange = "transform"; img.draggable = false;
+    stg.addEventListener("dragstart", function (e) { e.preventDefault(); }); stg.addEventListener("selectstart", function (e) { e.preventDefault(); });
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
     function apply() {
       var mx = Math.max(0, (img.offsetWidth * z - stg.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * z - stg.clientHeight) / 2);
       tx = clamp(tx, -mx, mx); ty = clamp(ty, -my, my);
-      img.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + z + ")"; sl.value = z; lab.textContent = Math.round(z * 100) + "%"; host.dataset.z = z;
+      img.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + z + ")"; sl.value = z; lab.textContent = Math.round(z * 100) + "%"; host.dataset.z = z; host.classList.toggle("kz-zoomed", z > 1.02);
       if (z > 1.3) hi(img);
     }
     function zoomAt(nz, cx, cy) {
@@ -35,17 +36,17 @@
       if (!o.isActive() || e.target.closest(".kz-box")) return; if (!Object.keys(ptr).length) moved = false;
       ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
       try { stg.setPointerCapture(e.pointerId); } catch (x) {}
-      if (Object.keys(ptr).length === 2) { pinch = { d: dist(), z: z }; drag = null; moved = true; } else if (z > 1) drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+      if (Object.keys(ptr).length === 2) { pinch = { d: dist(), z: z }; drag = null; moved = true; } else if (z > 1) { drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty }; host.classList.add("kz-drag"); e.preventDefault(); }
     });
     stg.addEventListener("pointermove", function (e) {
       if (!ptr[e.pointerId]) return; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (pinch && Object.keys(ptr).length === 2) { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; zoomAt(pinch.z * dist() / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); moved = true; }
       else if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; tx = drag.tx + dx; ty = drag.ty + dy; apply(); }
     });
-    function up(e) { delete ptr[e.pointerId]; if (Object.keys(ptr).length < 2) pinch = null; if (!Object.keys(ptr).length) drag = null; else if (z > 1) { var k = Object.keys(ptr)[0]; drag = { x: ptr[k].x, y: ptr[k].y, tx: tx, ty: ty }; } }
+    function up(e) { host.classList.remove("kz-drag"); delete ptr[e.pointerId]; if (Object.keys(ptr).length < 2) pinch = null; if (!Object.keys(ptr).length) drag = null; else if (z > 1) { var k = Object.keys(ptr)[0]; drag = { x: ptr[k].x, y: ptr[k].y, tx: tx, ty: ty }; } }
     stg.addEventListener("pointerup", up); stg.addEventListener("pointercancel", up);
     return {
-      reset: function () { z = 1; tx = ty = 0; pinch = drag = null; ptr = {}; apply(); },
+      reset: function () { z = 1; tx = ty = 0; pinch = drag = null; ptr = {}; host.classList.remove("kz-drag"); apply(); },
       busy: function () { return z > 1.02 || moved || !!pinch; }, /* 拡大中・ドラッグ後は、スワイプ(次の写真)やクリック(閉じる)を無効にする */
       moved: function () { return moved; },
       zoomed: function () { return z > 1.02; }
