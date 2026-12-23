@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223e";
+var BUILD = "20261223f";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -62,7 +62,7 @@ css.textContent =
 ".sc-tab[aria-selected=true]{background:#a3182a;color:#fff}.sc-tab small{display:block;font-size:10px;letter-spacing:.06em;margin-top:4px}" +
 ".sc-tabs.admin .sc-tab{flex:none;padding:12px 16px}" +
 ".sc-guide{max-width:760px;margin:18px auto 6px;padding:0 16px;font-size:13px;line-height:1.8;color:#333}" +
-".sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:12px;max-width:1500px;margin:0 auto;align-items:start}" +
+".sc-grid{display:grid;grid-template-columns:repeat(var(--sc-cols,2),minmax(0,1fr));gap:10px;padding:12px;max-width:1500px;margin:0 auto;align-items:start}" +
 ".sc-work{position:relative;cursor:pointer;background:#fff}.sc-work .ph{display:block;background:#f3f3f3;aspect-ratio:4/5}.sc-work .ph.ld{aspect-ratio:auto;background:none}.sc-work img{display:block;width:100%;height:auto}" +
 ".sc-work .no{font:600 15px/1 var(--serif);letter-spacing:.12em;color:#a3182a;padding:9px 0 4px}" +
 ".sc-badge{position:absolute;top:8px;left:8px;min-width:34px;height:34px;border-radius:17px;background:#a3182a;color:#fff;font:700 16px/34px var(--sans);text-align:center;padding:0 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-badge small{font-size:10px;font-weight:400;margin-left:3px}" +
@@ -77,6 +77,7 @@ css.textContent =
 ".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
 ".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used{background:#2a1215;border-color:#a3182a;border-style:dashed}.sc-rb.used small{color:#ff9aa6;font-size:9px}.sc-undo{display:block;margin:8px auto 0;background:none;border:1px solid #888;color:#fff;padding:7px 14px;font-size:12px;cursor:pointer}" +
 ".sc-rank .clr{margin-top:8px;font-size:12px;color:#ccc;background:none;border:1px solid #555;padding:6px 12px;cursor:pointer}" +
+".sc-cols{display:flex;align-items:center;justify-content:flex-end;gap:4px;max-width:1500px;margin:6px auto 0;padding:0 12px}.sc-cols span{font:10px/1 var(--sans);letter-spacing:.2em;color:#8a8a8a;margin-right:8px}.sc-cols button{appearance:none;background:none;border:1px solid transparent;width:34px;height:34px;cursor:pointer;font:13px/1 var(--sans);color:#8a8a8a}.sc-cols button[aria-pressed=true]{color:#111;border-color:#111}" +
 ".sc-star{position:absolute;top:8px;right:8px;background:#b7791f;color:#fff;font:700 12px/1 var(--sans);padding:6px 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-awardbar{max-width:760px;margin:10px auto 0;padding:10px 14px;border:1px solid #b7791f;background:#fff8e8;font-size:13px;line-height:1.7;color:#5b4310}.sc-award{display:block;width:92%;max-width:420px;margin:0 auto 8px;appearance:none;border:2px solid #f6d98f;background:#b7791f;color:#fff;padding:12px 14px;font:700 15px/1.2 var(--sans);letter-spacing:.06em;cursor:pointer}.sc-award.on{background:#fff;color:#8a5a00;border-color:#b7791f}.sc-award[disabled]{opacity:.6}.sc-sp{border:1px solid #b7791f;background:#fff8e8;padding:12px 14px;margin:14px 0}.sc-sp h2{margin-top:0}" +
 ".sc-list{max-width:760px;margin:0 auto;padding:8px 14px}.sc-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.sc-li .rk{width:64px;font:600 22px/1.1 var(--serif);color:#a3182a}.sc-li .rk small{display:block;font:11px/1.3 var(--sans);color:#777}" +
 ".sc-li img{width:56px;height:70px;object-fit:contain;background:#f3f3f3}.sc-li .nm{flex:1;font:600 16px/1 var(--serif);letter-spacing:.12em}.sc-li .ct button{margin-left:4px}" +
@@ -87,7 +88,7 @@ css.textContent =
 "table.sc-t{border-collapse:collapse;width:100%;font-size:13px}table.sc-t th,table.sc-t td{border:1px solid var(--line);padding:7px 8px;text-align:center}table.sc-t th{background:#f6f6f6;font-weight:600}table.sc-t td.l{text-align:left}" +
 ".sc-chip{display:inline-block;padding:3px 8px;font-size:12px;border:1px solid #ccc;color:#666}.sc-chip.ok{background:#1b6b3a;border-color:#1b6b3a;color:#fff}.sc-chip.dr{border-color:#b7791f;color:#b7791f}" +
 "tr.tie td{background:#fff4d6}tr.top3 td:first-child{font-weight:700;color:#a3182a}.sc-in{border:1px solid #bbb;padding:7px 8px;font:14px var(--sans);width:100%}.sc-in.s{width:70px;text-align:center}.sc-note{font-size:12px;color:#666;line-height:1.7;margin:6px 0}" +
-".sc-url{font:12px/1.4 monospace;word-break:break-all;color:#555}@media (max-width:640px){.sc-grid{grid-template-columns:repeat(2,1fr)}table.sc-t{font-size:12px}.sc-li .rk{width:54px}}";
+".sc-url{font:12px/1.4 monospace;word-break:break-all;color:#555}@media (max-width:640px){table.sc-t{font-size:12px}.sc-li .rk{width:54px}}";
 document.head.appendChild(css);
 
 /* 古い画面を開いたままのとき(スマホのタブを開きっぱなしなど)は、新しい版があれば自動で読み込み直す */
@@ -110,7 +111,7 @@ function boot() {
  *  審査員画面
  * ===================================================================== */
 function judgeMain() {
-  var S = { data: null, year: "", cur: 0, slots: {}, hist: {}, mode: "browse", view: "grid", saveT: null, saveMsg: "" };
+  var S = { data: null, year: "", cur: 0, cols: 0, slots: {}, hist: {}, mode: "browse", view: "grid", saveT: null, saveMsg: "" };
   function lsKey(d) { return "kpgj:" + TOKEN.slice(0, 12) + ":" + S.year + ":" + d; }
   api("judge.get").then(function (r) {
     if (!r.ok) { $app.innerHTML = ""; $app.appendChild(h("div", { class: "sc-center", text: errText(r) })); return; }
@@ -196,11 +197,18 @@ function judgeMain() {
     var an = awardNote(B); if (an) $app.appendChild(an);
     $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、下の「採点する」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
       "写真をタップして拡大し、順位(1位〜" + L + "位)を選んでください。選んだ内容は自動で保存されます。"));
-    var grid = h("div", { class: "sc-grid" });
+    var mob = window.matchMedia("(max-width:640px)").matches, maxc = mob ? 3 : 6;
+    if (!S.cols) { var sv = 0; try { sv = +localStorage.getItem("kpg-cols" + (mob ? "-m" : "")); } catch (e) {} S.cols = sv >= 1 && sv <= maxc ? sv : (mob ? 2 : 4); }
+    if (S.cols > maxc) S.cols = maxc;
+    var cb = h("div", { class: "sc-cols", "aria-label": "列数" }, h("span", { text: "COLUMNS" }));
+    for (var cn = 1; cn <= maxc; cn++) (function (cn) { cb.appendChild(h("button", { "aria-label": cn + "列", "aria-pressed": S.cols === cn ? "true" : "false", text: cn, onclick: function () {
+      S.cols = cn; try { localStorage.setItem("kpg-cols" + (mob ? "-m" : ""), cn); } catch (e) {} var y = window.scrollY; render(); window.scrollTo(0, y); } })); })(cn);
+    $app.appendChild(cb);
+    var grid = h("div", { class: "sc-grid", style: "--sc-cols:" + S.cols });
     for (var no = 1; no <= d.count; no++) (function (no) {
       var id = photoId(S.year, d.id, no), r = rankOf(no), img = h("img", { alt: "No. " + pad(no), loading: "lazy" }), ph = h("span", { class: "ph" }, img);
       img.addEventListener("load", function () { ph.classList.add("ld"); });
-      if (id) setImg(img, id, 600);
+      if (id) setImg(img, id, S.cols <= 1 ? 1000 : (S.cols >= 5 ? 400 : 700));
       grid.appendChild(h("div", { class: "sc-work" + (!B && r ? " on" : ""), onclick: function () { openViewer(no, B); } },
         ph, !B && spIs(d.id, no) ? h("span", { class: "sc-star", text: "★" + awardName() }) : null, !B && r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
     })(no);
