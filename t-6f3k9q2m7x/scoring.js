@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223d";
+var BUILD = "20261223e";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -120,6 +120,8 @@ function judgeMain() {
       if (d.status !== "submitted" && !s.some(Boolean)) { try { var l = JSON.parse(localStorage.getItem(lsKey(d.id)) || "null"); if (l && l.length === s.length) s = l; } catch (e) {} }
       S.slots[d.id] = s;
     });
+    /* すでに採点を始めている(または提出済みの)ときは、最初から採点画面を開く */
+    if (r.depts.some(function (d) { return d.status !== "none" || S.slots[d.id].some(Boolean); }) || r.special) S.mode = "score";
     render();
   }).catch(function () { $app.innerHTML = ""; $app.appendChild(h("div", { class: "sc-center", text: "通信に失敗しました。電波の良い場所で再読み込みしてください。" })); });
 
@@ -204,7 +206,7 @@ function judgeMain() {
     })(no);
     $app.appendChild(grid);
     if (B) { $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn primary", style: "flex:1", text: locked() ? "提出内容を見る →" : (S.data.depts.some(function (x) { return S.slots[x.id].some(Boolean); }) ? "採点を続ける →" : "採点する →"), onclick: function () { S.mode = "score"; render(); window.scrollTo(0, 0); } }))); return; }
-    var s = slots(), bar = h("div", { class: "sc-bar" }, h("button", { class: "sc-btn", text: "← 閲覧に戻る", onclick: function () { S.mode = "browse"; render(); window.scrollTo(0, 0); } }), h("div", { class: "sc-slots" }, s.map(function (no, i) {
+    var s = slots(), bar = h("div", { class: "sc-bar" }, h("div", { class: "sc-slots" }, s.map(function (no, i) {
       return h("div", { class: "sc-slot" + (no ? " f" : "") }, h("b", { text: no ? pad(no) : "—" }), (i + 1) + "位");
     })), h("button", { class: "sc-btn primary", text: locked() ? "結果を見る" : (count() === L ? "確認して提出" : "確認(" + count() + "/" + L + ")"), onclick: function () { S.view = "review"; render(); window.scrollTo(0, 0); } }));
     $app.appendChild(bar);
