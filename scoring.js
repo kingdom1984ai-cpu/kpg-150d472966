@@ -30,7 +30,7 @@ function api(action, body) {
 }
 var ERR = { unauthorized: "このURLは無効です。管理者にご確認ください。", already_submitted: "すでに提出済みです。", duplicate: "同じ作品が重複しています。", need_8: "8作品を選んでください。",
   out_of_range: "作品番号が正しくありません。", too_many: "選べる作品数を超えています。", not_found: "対象が見つかりません。", has_scores: "採点済みの審査員は削除できません(無効化してください)。",
-  name_required: "氏名を入力してください。", exists: "その年度はすでにあります。", bad_year: "年度は4桁の数字で入力してください。", not_submitted: "提出済みではありません。" };
+  name_required: "氏名を入力してください。", exists: "その年度はすでにあります。", bad_year: "年度は4桁の数字で入力してください。", not_submitted: "提出済みではありません。", no_award: "この審査員には特別賞の選択がありません。", locked: "特別賞は確定されたため、変更できません。" };
 function errText(r) { return (r && ERR[r.error]) || (r && /^need_/.test(r.error || "") ? "すべての順位を選んでください。" : "通信に失敗しました。もう一度お試しください。"); }
 function edition(year) { for (var i = 0; i < G.editions.length; i++) if (G.editions[i].year === String(year)) return G.editions[i]; return G.editions[0]; }
 function photoId(year, dept, no) {
@@ -70,12 +70,13 @@ css.textContent =
 ".sc-slots{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.sc-slot{flex:none;min-width:46px;border:1px solid #ccc;text-align:center;padding:4px 2px;font:11px/1.2 var(--sans);color:#999}.sc-slot b{display:block;font:600 14px/1.3 var(--serif);color:#999}.sc-slot.f{border-color:#a3182a;color:#a3182a}.sc-slot.f b{color:#a3182a}" +
 ".sc-btn{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:12px 16px;font:13px/1 var(--sans);letter-spacing:.1em;cursor:pointer}.sc-btn.primary{background:#a3182a;border-color:#a3182a;color:#fff}.sc-btn[disabled]{opacity:.35;cursor:default}.sc-btn.sm{padding:7px 10px;font-size:12px}" +
 ".sc-save{position:fixed;top:8px;right:10px;font-size:11px;color:#777;letter-spacing:.1em;z-index:40;background:rgba(255,255,255,.9);padding:3px 6px}" +
-".sc-view{position:fixed;inset:0;background:#000;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}.sc-view .stage{position:absolute;inset:52px 0 150px 0;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
+".sc-view{position:fixed;inset:0;background:#000;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}.sc-view .stage{position:absolute;inset:52px 0 var(--rh,150px) 0;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
 ".sc-view img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
 ".sc-view .top button,.sc-view .nv{appearance:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;padding:10px}.sc-view .nv{z-index:5;position:absolute;top:40%;font-size:30px;opacity:.7}.sc-view .nv.l{left:0}.sc-view .nv.r{right:0}" +
-".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:150px;background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
+".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
 ".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 16px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#aaa}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used small{color:#e8a0a8}" +
 ".sc-rank .clr{margin-top:8px;font-size:12px;color:#ccc;background:none;border:1px solid #555;padding:6px 12px;cursor:pointer}" +
+".sc-star{position:absolute;top:8px;right:8px;background:#b7791f;color:#fff;font:700 12px/1 var(--sans);padding:6px 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-awardbar{max-width:760px;margin:10px auto 0;padding:10px 14px;border:1px solid #b7791f;background:#fff8e8;font-size:13px;line-height:1.7;color:#5b4310}.sc-award{margin-top:8px;appearance:none;border:1px solid #b7791f;background:#2a2108;color:#f6d98f;padding:8px 14px;font:13px/1.2 var(--sans);cursor:pointer}.sc-award.on{background:#b7791f;color:#fff}.sc-sp{border:1px solid #b7791f;background:#fff8e8;padding:12px 14px;margin:14px 0}.sc-sp h2{margin-top:0}" +
 ".sc-list{max-width:760px;margin:0 auto;padding:8px 14px}.sc-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.sc-li .rk{width:64px;font:600 22px/1.1 var(--serif);color:#a3182a}.sc-li .rk small{display:block;font:11px/1.3 var(--sans);color:#777}" +
 ".sc-li img{width:56px;height:70px;object-fit:contain;background:#f3f3f3}.sc-li .nm{flex:1;font:600 16px/1 var(--serif);letter-spacing:.12em}.sc-li .ct button{margin-left:4px}" +
 ".sc-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sc-row.end{justify-content:flex-end;margin-top:16px}.sc-center{text-align:center;padding:40px 18px}.sc-done h2{font:400 24px/1.4 var(--serif);letter-spacing:.2em;margin-bottom:14px}" +
@@ -134,6 +135,17 @@ function judgeMain() {
     if (rank > 0) s[rank - 1] = no; changed();
   }
   function rankOf(no) { return slots().indexOf(no) + 1; }
+  function awardName() { return S.data.award || ""; }
+  function spLocked() { return !!S.data.awardLocked; }
+  function spIs(dId, no) { var sp = S.data.special; return !!(sp && sp.dept === dId && sp.no === no); }
+  function spDeptName() { var sp = S.data.special, n = ""; if (sp) S.data.depts.forEach(function (x) { if (x.id === sp.dept) n = x.name; }); return n; }
+  function setSpecial(dId, no) {
+    var prev = S.data.special; S.data.special = no ? { dept: dId, no: no } : null;
+    return api("judge.special", { dept: dId, no: no }).then(function (r) { if (!r.ok) { S.data.special = prev; toast(errText(r), 5000); } return r; })
+      .catch(function () { S.data.special = prev; toast("通信に失敗しました。", 4000); return { ok: false }; });
+  }
+  function awardNote() { return !awardName() ? null : h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"),
+    S.data.special ? "選択中: " + spDeptName() + " No. " + pad(S.data.special.no) : "まだ選んでいません。写真を拡大し、「" + awardName() + "に選ぶ」を押してください。", spLocked() ? "(管理者が確定したため変更できません)" : ""); }
   function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未着手"); }
 
   function render() {
@@ -151,6 +163,7 @@ function judgeMain() {
   }
   function renderGrid() {
     var d = dept(), L = d.points.length;
+    var an = awardNote(); if (an) $app.appendChild(an);
     $app.appendChild(h("div", { class: "sc-guide" }, locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
       "写真をタップして拡大し、順位(1位〜" + L + "位)を選んでください。選んだ内容は自動で保存されます。"));
     var grid = h("div", { class: "sc-grid" });
@@ -159,7 +172,7 @@ function judgeMain() {
       img.addEventListener("load", function () { ph.classList.add("ld"); });
       if (id) setImg(img, id, 600);
       grid.appendChild(h("div", { class: "sc-work" + (r ? " on" : ""), onclick: function () { openViewer(no); } },
-        ph, r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
+        ph, spIs(d.id, no) ? h("span", { class: "sc-star", text: "★" + awardName() }) : null, r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
     })(no);
     $app.appendChild(grid);
     var s = slots(), bar = h("div", { class: "sc-bar" }, h("div", { class: "sc-slots" }, s.map(function (no, i) {
@@ -176,7 +189,9 @@ function judgeMain() {
       img.dataset.no = no; drawRank();
     }
     function drawRank() {
-      rankBox.innerHTML = "";
+      rankBox.innerHTML = ""; ov && ov.style.setProperty("--rh", awardName() ? "250px" : "150px");
+      if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は確定済みのため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
+        onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
       var cur = rankOf(no), s = slots();
       rankBox.appendChild(h("p", { text: cur ? "No. " + pad(no) + " は " + cur + "位 です。変更するには別の順位を選んでください。" : "No. " + pad(no) + " に付ける順位を選んでください。" }));
@@ -301,19 +316,45 @@ function adminMain() {
     var submitted = S.o.scores.filter(function (s) { return s.dept === d.id && s.status === "submitted" && aj.some(function (j) { return j.id === s.judge; }); }).length;
     return { rows: rows, sum: rows.reduce(function (a, r) { return a + r.total; }, 0), submitted: submitted, per: d.points.reduce(function (a, b) { return a + b; }, 0) };
   }
+  function deptName(id) { var n = id; S.o.depts.forEach(function (d) { if (d.id === id) n = d.name; }); return n; }
+  function awardSummary(w) {
+    var o = S.o, box = h("div", { class: "sc-sp" }, h("h2", { text: "表彰対象(優勝・2位・特別賞)" }));
+    var tb = h("table", { class: "sc-t" }, h("tr", {}, ["区分", "作品", "備考"].map(function (t) { return h("th", { text: t }); })));
+    function row(label, dId, no, note) {
+      var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3" }); var id = no ? photoId(S.year, dId, no) : null; if (id) setImg(img, id, 120);
+      tb.appendChild(h("tr", {}, h("td", { class: "l", text: label }), h("td", { class: "l" }, no ? [img, deptName(dId) + " No. " + pad(no)] : "—"), h("td", { text: note || "" })));
+    }
+    o.depts.forEach(function (d) {
+      var c = compute(d), done = c.submitted === activeJudges().length && c.submitted > 0;
+      [1, 2].forEach(function (k) {
+        var rs = c.rows.filter(function (r) { return r.rank === k; });
+        if (!rs.length) return row(d.name + " " + (k === 1 ? "優勝" : "2位"), d.id, 0, "該当なし(同点の上位がいる場合を含む)");
+        rs.forEach(function (r) { row(d.name + " " + (k === 1 ? "優勝" : "2位"), d.id, r.no, r.total + "点" + (r.tie ? "・同点(管理者が決定)" : "") + (done ? "" : "・提出途中")); });
+      });
+    });
+    activeJudges().filter(function (j) { return j.award; }).forEach(function (j) {
+      var sp = o.specials.filter(function (x) { return x.judge === j.id; })[0];
+      row("★" + j.award + "(" + j.name + ")", sp ? sp.dept : "", sp ? sp.no : 0, sp ? "合計点には入りません" : "まだ選ばれていません");
+    });
+    box.appendChild(h("div", { class: "sc-row", style: "margin-bottom:8px" }, h("span", { class: "sc-chip" + (o.specialLocked ? " ok" : ""), text: o.specialLocked ? "特別賞: 確定済み(審査員は変更できません)" : "特別賞: 審査員が選び直せます" }),
+      h("button", { class: "sc-btn sm", text: o.specialLocked ? "確定を解除" : "特別賞を確定する", onclick: function () { act("admin.special.lock", { locked: !o.specialLocked }, o.specialLocked ? "確定を解除しました" : "特別賞を確定しました"); } })));
+    box.appendChild(tb); box.appendChild(h("p", { class: "sc-note", text: "優勝・2位は部門ごとの合計点の順位です。特別賞は審査員が2部門の全作品から1作品を選んだもので、順位の合計点には含まれません。" })); w.appendChild(box);
+  }
   function tTotal(w) {
-    var aj = activeJudges();
+    var aj = activeJudges(); awardSummary(w);
     w.appendChild(h("div", { class: "sc-row" }, h("button", { class: "sc-btn sm", text: "集計をCSVで保存", onclick: function () { csvTotal(); } }), h("button", { class: "sc-btn sm", text: "審査員別の得点をCSVで保存", onclick: function () { csvJudges(); } }),
       h("label", { class: "sc-note" }, h("input", { type: "checkbox", checked: S.showAll, onchange: function (e) { S.showAll = e.target.checked; render(); } }), " 得点のない作品も表示")));
     S.o.depts.forEach(function (d) {
-      var c = compute(d);
+      var c = compute(d), awj = aj.filter(function (j) { return j.award; });
       w.appendChild(h("h2", { text: d.name + "部門(1名あたり" + c.per + "点)" }));
-      var tb = h("table", { class: "sc-t" }, h("tr", {}, h("th", { text: "順位" }), h("th", { text: "作品" }), aj.map(function (j) { return h("th", { text: j.name }); }), h("th", { text: "合計" }), h("th", { text: "備考" })));
+      var tb = h("table", { class: "sc-t" }, h("tr", {}, h("th", { text: "順位" }), h("th", { text: "作品" }), aj.map(function (j) { return h("th", { text: j.name }); }), h("th", { text: "合計" }), h("th", { text: "備考" }), awj.length ? h("th", { text: "特別賞に選ぶ" }) : null));
       var rows = c.rows.slice(); if (S.showAll) for (var n = 1; n <= d.count; n++) if (!rows.some(function (r) { return r.no === n; })) rows.push({ no: n, total: 0, per: {}, rank: "-", tie: false });
       rows.forEach(function (r) {
         var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3" }); var id = photoId(S.year, d.id, r.no); if (id) setImg(img, id, 120);
         tb.appendChild(h("tr", { class: (r.tie ? "tie " : "") + (typeof r.rank === "number" && r.rank <= 3 ? "top3" : "") }, h("td", { text: r.rank }), h("td", {}, img, "No. " + pad(r.no)),
-          aj.map(function (j) { return h("td", { text: r.per[j.id] || "" }); }), h("td", { text: r.total, style: "font-weight:700" }), h("td", { text: r.tie ? "同点" : (typeof r.rank === "number" && r.rank <= 3 ? "上位3" : "") })));
+          aj.map(function (j) { return h("td", { text: r.per[j.id] || "" }); }), h("td", { text: r.total, style: "font-weight:700" }), h("td", { text: r.tie ? "同点" : (typeof r.rank === "number" && r.rank <= 3 ? "上位3" : "") }),
+          awj.length ? h("td", {}, awj.map(function (j) { var sp = S.o.specials.filter(function (x) { return x.judge === j.id; })[0], on = !!(sp && sp.dept === d.id && sp.no === r.no);
+            return h("button", { class: "sc-btn sm" + (on ? " primary" : ""), style: "margin:2px", text: (on ? "★" : "") + j.award, onclick: function () { act("admin.special.set", { judge: j.id, dept: d.id, no: on ? 0 : r.no }, on ? j.award + "を解除しました" : j.award + "を登録しました"); } }); })) : null));
       });
       w.appendChild(tb);
       w.appendChild(h("p", { class: "sc-note", text: "提出済み " + c.submitted + "/" + aj.length + " 名。得点の合計 " + c.sum + " 点" + (c.submitted === aj.length && aj.length ? "(期待値 " + (c.per * aj.length) + " 点:" + (c.sum === c.per * aj.length ? "一致 ✓" : "不一致!確認してください") + ")" : "(提出完了後は " + c.per * aj.length + " 点になります)") + "。同点の作品は黄色で表示します(最終判断は管理者)。" }));
@@ -340,11 +381,11 @@ function adminMain() {
   function tJudges(w) {
     w.appendChild(h("h2", { text: "審査員と専用URL" }));
     w.appendChild(h("p", { class: "sc-note", text: "専用URLは審査員ご本人にだけ渡してください(他の人に見せない)。流出した場合は「URL再発行」で古いURLを無効にできます。" }));
-    var tb = h("table", { class: "sc-t" }, h("tr", {}, ["氏名", "有効", "専用URL", "操作"].map(function (t) { return h("th", { text: t }); })));
+    var tb = h("table", { class: "sc-t" }, h("tr", {}, ["氏名", "有効", "特別賞名(空=なし)", "専用URL", "操作"].map(function (t) { return h("th", { text: t }); })));
     S.o.judges.forEach(function (j) {
-      var name = h("input", { class: "sc-in", value: j.name }), act_ = h("input", { type: "checkbox", checked: j.active });
-      tb.appendChild(h("tr", {}, h("td", {}, name), h("td", {}, act_), h("td", { class: "l" }, h("div", { class: "sc-url", text: judgeUrl(j) }), h("button", { class: "sc-btn sm", text: "URLをコピー", onclick: function () { copy(judgeUrl(j)); } })),
-        h("td", {}, h("button", { class: "sc-btn sm", text: "保存", onclick: function () { act("admin.judge.save", { judge: { id: j.id, name: name.value, active: act_.checked } }, "保存しました"); } }), " ",
+      var name = h("input", { class: "sc-in", value: j.name }), awd = h("input", { class: "sc-in", value: j.award || "", placeholder: "例: 幸田賞" }), act_ = h("input", { type: "checkbox", checked: j.active });
+      tb.appendChild(h("tr", {}, h("td", {}, name), h("td", {}, act_), h("td", {}, awd), h("td", { class: "l" }, h("div", { class: "sc-url", text: judgeUrl(j) }), h("button", { class: "sc-btn sm", text: "URLをコピー", onclick: function () { copy(judgeUrl(j)); } })),
+        h("td", {}, h("button", { class: "sc-btn sm", text: "保存", onclick: function () { act("admin.judge.save", { judge: { id: j.id, name: name.value, active: act_.checked, award: awd.value } }, "保存しました"); } }), " ",
           h("button", { class: "sc-btn sm", text: "URL再発行", onclick: function () { dialog("URLの再発行", j.name + "さんの専用URLを新しくします。古いURLは使えなくなります。", [{ label: "やめる" }, { label: "再発行する", primary: true, fn: function () { act("admin.judge.regen", { id: j.id }, "再発行しました"); } }]); } }), " ",
           h("button", { class: "sc-btn sm", text: "削除", onclick: function () { dialog("審査員の削除", j.name + "さんを削除します。(採点済みの場合は削除できません。その場合は「有効」を外してください)", [{ label: "やめる" }, { label: "削除する", primary: true, fn: function () { act("admin.judge.delete", { id: j.id }, "削除しました"); } }]); } }))));
     });
