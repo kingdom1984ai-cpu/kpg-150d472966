@@ -30,7 +30,7 @@ function api(action, body) {
 }
 var ERR = { unauthorized: "このURLは無効です。管理者にご確認ください。", already_submitted: "すでに提出済みです。", duplicate: "同じ作品が重複しています。", need_8: "8作品を選んでください。",
   out_of_range: "作品番号が正しくありません。", too_many: "選べる作品数を超えています。", not_found: "対象が見つかりません。", has_scores: "採点済みの審査員は削除できません(無効化してください)。",
-  name_required: "氏名を入力してください。", exists: "その年度はすでにあります。", bad_year: "年度は4桁の数字で入力してください。", not_submitted: "提出済みではありません。", no_award: "この審査員には特別賞の選択がありません。", locked: "特別賞は確定されたため、変更できません。" };
+  name_required: "氏名を入力してください。", exists: "その年度はすでにあります。", bad_year: "年度は4桁の数字で入力してください。", not_submitted: "提出済みではありません。", no_award: "この審査員には特別賞の選択がありません。", locked: "特別賞は確定されたため、変更できません。", no_selection: "先に特別賞の作品を選んでください。" };
 function errText(r) { return (r && ERR[r.error]) || (r && /^need_/.test(r.error || "") ? "すべての順位を選んでください。" : "通信に失敗しました。もう一度お試しください。"); }
 function edition(year) { for (var i = 0; i < G.editions.length; i++) if (G.editions[i].year === String(year)) return G.editions[i]; return G.editions[0]; }
 function photoId(year, dept, no) {
@@ -136,7 +136,7 @@ function judgeMain() {
   }
   function rankOf(no) { return slots().indexOf(no) + 1; }
   function awardName() { return S.data.award || ""; }
-  function spLocked() { return !!S.data.awardLocked; }
+  function spLocked() { return !!S.data.awardLocked || !!S.data.specialSubmitted; }
   function spIs(dId, no) { var sp = S.data.special; return !!(sp && sp.dept === dId && sp.no === no); }
   function spDeptName() { var sp = S.data.special, n = ""; if (sp) S.data.depts.forEach(function (x) { if (x.id === sp.dept) n = x.name; }); return n; }
   function setSpecial(dId, no) {
@@ -144,8 +144,17 @@ function judgeMain() {
     return api("judge.special", { dept: dId, no: no }).then(function (r) { if (!r.ok) { S.data.special = prev; toast(errText(r), 5000); } return r; })
       .catch(function () { S.data.special = prev; toast("通信に失敗しました。", 4000); return { ok: false }; });
   }
-  function awardNote() { return !awardName() ? null : h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"),
-    S.data.special ? "選択中: " + spDeptName() + " No. " + pad(S.data.special.no) : "まだ選んでいません。写真を拡大し、「" + awardName() + "に選ぶ」を押してください。", spLocked() ? "(管理者が確定したため変更できません)" : ""); }
+  function submitSpecial() {
+    dialog("特別賞の提出", awardName() + "として " + spDeptName() + " No. " + pad(S.data.special.no) + " を提出します。提出後は変更できません(変更には管理者の修正が必要です)。よろしいですか?", [{ label: "戻る" }, { label: "提出する", primary: true, fn: function () {
+      api("judge.special.submit").then(function (r) { if (r.ok) { S.data.specialSubmitted = true; toast(awardName() + "を提出しました"); render(); } else toast(errText(r), 5000); }).catch(function () { toast("通信に失敗しました。", 4000); }); } }]);
+  }
+  function awardNote() { if (!awardName()) return null;
+    var sp = S.data.special, box = h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"));
+    if (S.data.specialSubmitted) box.appendChild(h("span", {}, "提出済み: " + spDeptName() + " No. " + pad(sp.no) + "(変更できません。変更が必要な場合は管理者に連絡してください)"));
+    else if (S.data.awardLocked) box.appendChild(h("span", {}, "特別賞は確定されたため、変更できません。"));
+    else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。決まったら提出してください。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を提出する", onclick: submitSpecial })); }
+    else box.appendChild(h("span", {}, "まだ選んでいません。写真を拡大し、「" + awardName() + "に選ぶ」を押してから、提出してください。"));
+    return box; }
   function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未着手"); }
 
   function render() {
@@ -190,7 +199,7 @@ function judgeMain() {
     }
     function drawRank() {
       rankBox.innerHTML = ""; ov && ov.style.setProperty("--rh", awardName() ? "250px" : "150px");
-      if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は確定済みのため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
+      if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
         onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
       var cur = rankOf(no), s = slots();
@@ -210,7 +219,7 @@ function judgeMain() {
     document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
   }
   function renderReview() {
-    var d = dept(), L = d.points.length, s = slots();
+    var d = dept(), L = d.points.length, s = slots(), an = awardNote(); if (an) $app.appendChild(an);
     $app.appendChild(h("div", { class: "sc-guide" }, locked() ? "提出済みの内容です。" : "順位の入れ替えは ↑↓ で行います。内容を確認し、よろしければ「提出する」を押してください。"));
     var list = h("div", { class: "sc-list" });
     s.forEach(function (no, i) {
@@ -334,7 +343,8 @@ function adminMain() {
     });
     activeJudges().filter(function (j) { return j.award; }).forEach(function (j) {
       var sp = o.specials.filter(function (x) { return x.judge === j.id; })[0];
-      row("★" + j.award + "(" + j.name + ")", sp ? sp.dept : "", sp ? sp.no : 0, sp ? "合計点には入りません" : "まだ選ばれていません");
+      row("★" + j.award + "(" + j.name + ")", sp ? sp.dept : "", sp ? sp.no : 0, sp ? (sp.status === "submitted" ? "提出済み・" : "選択中(未提出)・") + "合計点には入りません" : "まだ選ばれていません");
+      if (sp && sp.status === "submitted") tb.lastChild.lastChild.appendChild(h("button", { class: "sc-btn sm", style: "margin-left:6px", text: "再提出を許可", onclick: function () { dialog("特別賞の再提出", j.name + "さんが" + j.award + "を選び直せる状態に戻します。よろしいですか?", [{ label: "やめる" }, { label: "許可する", primary: true, fn: function () { act("admin.special.reopen", { judge: j.id }, "再提出を許可しました"); } }]); } }));
     });
     box.appendChild(h("div", { class: "sc-row", style: "margin-bottom:8px" }, h("span", { class: "sc-chip" + (o.specialLocked ? " ok" : ""), text: o.specialLocked ? "特別賞: 確定済み(審査員は変更できません)" : "特別賞: 審査員が選び直せます" }),
       h("button", { class: "sc-btn sm", text: o.specialLocked ? "確定を解除" : "特別賞を確定する", onclick: function () { act("admin.special.lock", { locked: !o.specialLocked }, o.specialLocked ? "確定を解除しました" : "特別賞を確定しました"); } })));
