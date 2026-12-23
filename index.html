@@ -43,8 +43,8 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
 /* lightbox */
 #lb{position:fixed;inset:0;background:#000;z-index:100;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 #lb.on{display:block}
-#lb .stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#lb img{max-width:100vw;max-height:100vh;max-height:100dvh;width:auto;height:auto;object-fit:contain;will-change:transform;-webkit-user-drag:none;transition:transform .25s ease}
+#lb .stage{position:absolute;inset:56px 0 56px 0;transition:inset .2s;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#lb.max .stage{inset:0}#lb img{cursor:zoom-in;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;will-change:transform;-webkit-user-drag:none;transition:transform .25s ease}
 #lb img.drag{transition:none}
 #lb .ui{position:absolute;color:#fff;font:11px/1 var(--sans);letter-spacing:.3em;transition:opacity .3s}
 #lb.hideui .ui{opacity:0;pointer-events:none}
@@ -200,7 +200,7 @@ function apply(drag){
   lbimg.classList[drag?"add":"remove"]("drag");
   lbimg.style.transform="translate("+(tx+dx)+"px,"+ty+"px) scale("+scale+")";
 }
-function openLB(i){lb.classList.add("on");lb.classList.remove("hideui");document.body.style.overflow="hidden";show(i)}
+function openLB(i){lb.classList.add("on");lb.classList.remove("hideui","max");document.body.style.overflow="hidden";show(i)}
 function closeLB(){lb.classList.remove("on");document.body.style.overflow="";history.replaceState(null,"",hash(state.dep));}
 $("lbx").onclick=closeLB;$("lbp").onclick=function(){show(cur-1)};$("lbn").onclick=function(){show(cur+1)};
 document.addEventListener("keydown",function(e){
@@ -229,9 +229,8 @@ function end(e){
   if(p.moved&&my>110&&my>Math.abs(mx)){ty=0;closeLB();return}
   ty=0;apply(false);
   if(!p.moved){
-    var now=Date.now();
-    if(now-lastTap<300){lastTap=0;zoomToggle(e);clearTimeout(uiTimer)}
-    else{lastTap=now;uiTimer=setTimeout(function(){lb.classList.toggle("hideui")},310)}
+    /* クリック: 1枚表示 ⇔ 最大表示(画面いっぱい・操作ボタンを隠す) */
+    var mx2=lb.classList.toggle("max");lb.classList.toggle("hideui",mx2);lbimg.style.cursor=mx2?"zoom-out":"zoom-in"
   }
 }
 $("stage").addEventListener("pointerup",end);

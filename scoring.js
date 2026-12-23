@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223l";
+var BUILD = "20261223m";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -76,7 +76,7 @@ css.textContent =
 ".sc-btn{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:12px 16px;font:13px/1 var(--sans);letter-spacing:.1em;cursor:pointer}.sc-btn.primary{background:#a3182a;border-color:#a3182a;color:#fff}.sc-btn[disabled]{opacity:.35;cursor:default}.sc-btn.sm{padding:7px 10px;font-size:12px}" +
 ".sc-save{position:fixed;top:8px;right:10px;font-size:11px;color:#777;letter-spacing:.1em;z-index:40;background:rgba(255,255,255,.9);padding:3px 6px}" +
 ".sc-view{position:fixed;inset:0;background:#000;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}.sc-view .stage{position:absolute;inset:52px 0 var(--rh,150px) 0;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
-".sc-view img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
+".sc-view.max .stage{inset:0}.sc-view.max .sc-rank{display:none!important}.sc-view.max .top{background:rgba(0,0,0,.35)}.sc-view img{cursor:zoom-in;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
 ".sc-view .top button,.sc-view .nv{appearance:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;padding:10px}.sc-view .nv{z-index:5;position:absolute;top:40%;font-size:30px;opacity:.7}.sc-view .nv.l{left:0}.sc-view .nv.r{right:0}" +
 ".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
 ".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used{background:#2a1215;border-color:#a3182a;border-style:dashed}.sc-rb.used small{color:#ff9aa6;font-size:10px;white-space:nowrap}.sc-undo{display:block;margin:8px auto 0;background:none;border:1px solid #888;color:#fff;padding:7px 14px;font-size:12px;cursor:pointer}" +
@@ -232,23 +232,57 @@ function judgeMain() {
   function renderSpecial() {
     var an = awardNote(); if (an) $app.appendChild(an);
     var lk = spLocked(), grid = h("div", { class: "sc-grid", style: "--sc-cols:" + (window.matchMedia("(max-width:640px)").matches ? 2 : 4) });
-    S.data.depts.forEach(function (d) {
-      var sl = S.slots[d.id];
-      sl.forEach(function (no, i) {
-        if (!no) return;
+    var items = []; S.data.depts.forEach(function (d) { S.slots[d.id].forEach(function (no, i) { if (no) items.push({ d: d, no: no, rank: i + 1 }); }); });
+    items.forEach(function (it) {
+      var d = it.d, no = it.no, i = it.rank - 1;
+      {
         var id = photoId(S.year, d.id, no), img = h("img", { alt: "No. " + pad(no), loading: "lazy" }), ph = h("span", { class: "ph" }, img), on = spIs(d.id, no);
         img.addEventListener("load", function () { ph.classList.add("ld"); });
         if (id) setImg(img, id, 700);
-        grid.appendChild(h("div", { class: "sc-work" + (on ? " on" : ""), onclick: function () { if (lk) return; setSpecial(d.id, on ? 0 : no); render(); } },
+        grid.appendChild(h("div", { class: "sc-work" + (on ? " on" : ""), onclick: function () { openSpecialViewer(items, items.indexOf(it)); } },
           ph, on ? h("span", { class: "sc-star", text: "★" + awardName() }) : null,
           h("span", { class: "sc-badge" }, (i + 1) + "位", h("small", { text: d.points[i] + "点" })),
           h("div", { class: "no", text: "No. " + pad(no) }), h("div", { class: "sc-sub", text: d.name })));
-      });
+      }
     });
     $app.appendChild(grid);
     var sp = S.data.special;
     $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn", text: "← 戻る", onclick: function () { S.view = "grid"; render(); window.scrollTo(0, 0); } }),
       lk ? null : h("button", { class: "sc-btn primary", style: "flex:1", disabled: !sp, text: sp ? "★" + awardName() + "を提出する" : "作品を選んでください", onclick: submitSpecial })));
+  }
+  /* 写真をクリック: 1枚表示 ⇔ 画面いっぱいの最大表示(順位パネルを隠す)。スワイプ後のクリックは無視する */
+  function bindMax(ov, img) {
+    var dn = null, mv = false;
+    img.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
+    img.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
+    img.addEventListener("click", function () { if (mv) { mv = false; return; } ov.classList.toggle("max"); img.style.cursor = ov.classList.contains("max") ? "zoom-out" : "zoom-in"; });
+  }
+  /* 特別賞の候補(順位をつけた作品)を拡大して見る。ここに「選ぶ」ボタンを置く */
+  function openSpecialViewer(items, start) {
+    var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), box = h("div", { class: "sc-rank" }), ov;
+    function show(n) {
+      idx = (n + items.length) % items.length; var it = items[idx];
+      cnt.textContent = (idx + 1) + " / " + items.length + "  ·  " + it.d.name + " No. " + pad(it.no);
+      var id = photoId(S.year, it.d.id, it.no); img.removeAttribute("src"); img.dataset.k = idx;
+      if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.k == idx) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
+      draw();
+    }
+    function draw() {
+      var it = items[idx], on = spIs(it.d.id, it.no); box.innerHTML = "";
+      box.appendChild(h("p", { text: it.d.name + " No. " + pad(it.no) + "(" + it.rank + "位・" + it.d.points[it.rank - 1] + "点)" }));
+      box.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ"),
+        onclick: function () { var pr = setSpecial(it.d.id, on ? 0 : it.no); draw(); pr.then(draw); } }));
+    }
+    function onKey(e) { if (document.querySelector(".sc-ov") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); }
+      else if (e.key === "Escape") { if (ov.classList.contains("max")) ov.classList.remove("max"); else close(); e.preventDefault(); } }
+    document.addEventListener("keydown", onKey);
+    function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; render(); }
+    ov = h("div", { class: "sc-view", style: "--rh:150px", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
+      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1)); } },
+      h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
+      h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(idx - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(idx + 1); } }), box);
+    bindMax(ov, img); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
   }
   function openViewer(start, browse) {
     var d = dept(), L = d.points.length, no = start, X0 = null;
@@ -281,7 +315,7 @@ function judgeMain() {
       var k = e.key;
       if (k === "ArrowRight") { show(no + 1); e.preventDefault(); }
       else if (k === "ArrowLeft") { show(no - 1); e.preventDefault(); }
-      else if (k === "Escape") { close(); e.preventDefault(); }
+      else if (k === "Escape") { if (ov.classList.contains("max")) ov.classList.remove("max"); else close(); e.preventDefault(); }
       else if (!browse && !locked() && /^[1-9]$/.test(k) && +k <= L) { /* 数字キー: 順位を付ける(すでに同じ順位ならそのまま。別の写真に付いている順位は確認が出る) */
         if (rankOf(no) !== +k) assign(no, +k, drawRank); e.preventDefault(); }
     }
@@ -291,7 +325,7 @@ function judgeMain() {
       if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(no + (dx < 0 ? 1 : -1)); } },
       h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
       h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(no - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(no + 1); } }), rankBox);
-    document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
+    bindMax(ov, img); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
   }
   function renderReview() {
     var d = dept(), L = d.points.length, s = slots(), an = awardNote(); if (an) $app.appendChild(an);
