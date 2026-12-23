@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223c";
+var BUILD = "20261223d";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -75,7 +75,7 @@ css.textContent =
 ".sc-view img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
 ".sc-view .top button,.sc-view .nv{appearance:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;padding:10px}.sc-view .nv{z-index:5;position:absolute;top:40%;font-size:30px;opacity:.7}.sc-view .nv.l{left:0}.sc-view .nv.r{right:0}" +
 ".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
-".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used small{color:#e8a0a8}" +
+".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used{background:#2a1215;border-color:#a3182a;border-style:dashed}.sc-rb.used small{color:#ff9aa6;font-size:9px}.sc-undo{display:block;margin:8px auto 0;background:none;border:1px solid #888;color:#fff;padding:7px 14px;font-size:12px;cursor:pointer}" +
 ".sc-rank .clr{margin-top:8px;font-size:12px;color:#ccc;background:none;border:1px solid #555;padding:6px 12px;cursor:pointer}" +
 ".sc-star{position:absolute;top:8px;right:8px;background:#b7791f;color:#fff;font:700 12px/1 var(--sans);padding:6px 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-awardbar{max-width:760px;margin:10px auto 0;padding:10px 14px;border:1px solid #b7791f;background:#fff8e8;font-size:13px;line-height:1.7;color:#5b4310}.sc-award{display:block;width:92%;max-width:420px;margin:0 auto 8px;appearance:none;border:2px solid #f6d98f;background:#b7791f;color:#fff;padding:12px 14px;font:700 15px/1.2 var(--sans);letter-spacing:.06em;cursor:pointer}.sc-award.on{background:#fff;color:#8a5a00;border-color:#b7791f}.sc-award[disabled]{opacity:.6}.sc-sp{border:1px solid #b7791f;background:#fff8e8;padding:12px 14px;margin:14px 0}.sc-sp h2{margin-top:0}" +
 ".sc-list{max-width:760px;margin:0 auto;padding:8px 14px}.sc-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.sc-li .rk{width:64px;font:600 22px/1.1 var(--serif);color:#a3182a}.sc-li .rk small{display:block;font:11px/1.3 var(--sans);color:#777}" +
@@ -110,7 +110,7 @@ function boot() {
  *  審査員画面
  * ===================================================================== */
 function judgeMain() {
-  var S = { data: null, year: "", cur: 0, slots: {}, mode: "browse", view: "grid", saveT: null, saveMsg: "" };
+  var S = { data: null, year: "", cur: 0, slots: {}, hist: {}, mode: "browse", view: "grid", saveT: null, saveMsg: "" };
   function lsKey(d) { return "kpgj:" + TOKEN.slice(0, 12) + ":" + S.year + ":" + d; }
   api("judge.get").then(function (r) {
     if (!r.ok) { $app.innerHTML = ""; $app.appendChild(h("div", { class: "sc-center", text: errText(r) })); return; }
@@ -139,9 +139,18 @@ function judgeMain() {
       return r;
     }).catch(function () { setSaveMsg("保存できていません(通信エラー)"); return { ok: false }; });
   }
-  function assign(no, rank) { /* rank: 1-based、0=解除 */
-    var s = slots(); for (var i = 0; i < s.length; i++) if (s[i] === no) s[i] = 0;
-    if (rank > 0) s[rank - 1] = no; changed();
+  function snap() { var k = dept().id; (S.hist[k] = S.hist[k] || []).push(slots().slice()); if (S.hist[k].length > 40) S.hist[k].shift(); }
+  function canUndo() { return !locked() && (S.hist[dept().id] || []).length > 0; }
+  function undo(cb) { var h_ = S.hist[dept().id]; if (!h_ || !h_.length) return; S.slots[dept().id] = h_.pop(); changed(); toast("直前の操作を元に戻しました"); cb && cb(); }
+  function doAssign(no, rank) { snap(); var s = slots(); for (var i = 0; i < s.length; i++) if (s[i] === no) s[i] = 0; if (rank > 0) s[rank - 1] = no; changed(); }
+  function assign(no, rank, cb) { /* rank: 1-based、0=解除。すでに他の作品がその順位のときは確認を出す */
+    var s = slots(), other = rank > 0 ? s[rank - 1] : 0;
+    if (other && other !== no) {
+      dialog("順位の入れ替え", "No. " + pad(other) + " が現在 " + rank + "位 です。この写真(No. " + pad(no) + ")を " + rank + "位 にすると、No. " + pad(other) + " は「未選択」になります。入れ替えますか?(あとで「元に戻す」で戻せます)",
+        [{ label: "やめる" }, { label: "入れ替える", primary: true, fn: function () { doAssign(no, rank); cb && cb(); } }]);
+      return;
+    }
+    doAssign(no, rank); cb && cb();
   }
   function rankOf(no) { return slots().indexOf(no) + 1; }
   function awardName() { return S.data.award || ""; }
@@ -211,7 +220,7 @@ function judgeMain() {
     function drawRank() {
       rankBox.innerHTML = "";
       if (browse) { ov && ov.style.setProperty("--rh", "0px"); rankBox.style.display = "none"; return; }
-      ov && ov.style.setProperty("--rh", awardName() ? "250px" : "150px");
+      ov && ov.style.setProperty("--rh", awardName() ? "310px" : "230px");
       if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
         onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
@@ -219,10 +228,11 @@ function judgeMain() {
       rankBox.appendChild(h("p", { text: cur ? "No. " + pad(no) + " は " + cur + "位 です。変更するには別の順位を選んでください。" : "No. " + pad(no) + " に付ける順位を選んでください。" }));
       var rr = h("div", { class: "rr" }); for (var i = 1; i <= L; i++) (function (i) {
         var used = s[i - 1] && s[i - 1] !== no;
-        rr.appendChild(h("button", { class: "sc-rb" + (cur === i ? " cur" : "") + (used ? " used" : ""), onclick: function () { assign(no, cur === i ? 0 : i); drawRank(); } }, i + "位", h("small", { text: used ? "No." + pad(s[i - 1]) : d.points[i - 1] + "点" })));
+        rr.appendChild(h("button", { class: "sc-rb" + (cur === i ? " cur" : "") + (used ? " used" : ""), onclick: function () { assign(no, cur === i ? 0 : i, drawRank); } }, i + "位", h("small", { text: used ? "No." + pad(s[i - 1]) + " 使用中" : d.points[i - 1] + "点" })));
       })(i);
       rankBox.appendChild(rr);
-      if (cur) rankBox.appendChild(h("button", { class: "clr", text: "この作品の順位を外す", onclick: function () { assign(no, 0); drawRank(); } }));
+      if (cur) rankBox.appendChild(h("button", { class: "clr", text: "この作品の順位を外す", onclick: function () { assign(no, 0, drawRank); } }));
+      if (canUndo()) rankBox.appendChild(h("button", { class: "sc-undo", text: "↩ 直前の操作を元に戻す", onclick: function () { undo(drawRank); } }));
     }
     function close() { ov.remove(); document.body.style.overflow = ""; render(); }
     ov = h("div", { class: "sc-view", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
@@ -240,12 +250,13 @@ function judgeMain() {
       list.appendChild(h("div", { class: "sc-li" }, h("div", { class: "rk" }, (i + 1) + "位", h("small", { text: d.points[i] + "点" })),
         no ? img : h("div", { style: "width:56px" }), h("div", { class: "nm", text: no ? "No. " + pad(no) : "未選択" }),
         locked() ? null : h("div", { class: "ct" }, no ? [
-          h("button", { class: "sc-btn sm", text: "↑", disabled: i === 0, onclick: function () { var t = s[i - 1]; s[i - 1] = s[i]; s[i] = t; changed(); render(); } }),
-          h("button", { class: "sc-btn sm", text: "↓", disabled: i === L - 1, onclick: function () { var t = s[i + 1]; s[i + 1] = s[i]; s[i] = t; changed(); render(); } }),
-          h("button", { class: "sc-btn sm", text: "外す", onclick: function () { s[i] = 0; changed(); render(); } })] :
+          h("button", { class: "sc-btn sm", text: "↑", disabled: i === 0, onclick: function () { snap(); var t = s[i - 1]; s[i - 1] = s[i]; s[i] = t; changed(); render(); } }),
+          h("button", { class: "sc-btn sm", text: "↓", disabled: i === L - 1, onclick: function () { snap(); var t = s[i + 1]; s[i + 1] = s[i]; s[i] = t; changed(); render(); } }),
+          h("button", { class: "sc-btn sm", text: "外す", onclick: function () { snap(); s[i] = 0; changed(); render(); } })] :
           h("button", { class: "sc-btn sm", text: "選びに戻る", onclick: function () { S.view = "grid"; render(); } }))));
     });
     $app.appendChild(list);
+    if (canUndo()) $app.appendChild(h("div", { class: "sc-center", style: "padding:10px" }, h("button", { class: "sc-btn", text: "↩ 直前の操作を元に戻す", onclick: function () { undo(function () { render(); }); } })));
     var full = count() === L;
     $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn", text: "作品を見直す", onclick: function () { S.view = "grid"; render(); } }), locked() ? null :
       h("button", { class: "sc-btn primary", style: "flex:1", text: full ? "この内容で提出する" : "あと " + (L - count()) + " 作品選んでください", disabled: !full, onclick: confirmSubmit })));
