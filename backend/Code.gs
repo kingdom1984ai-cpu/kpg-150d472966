@@ -11,7 +11,7 @@ var SCHEMA = {
   scores:   { sheet: '採点',     cols: [['year','年度'],['dept','部門ID'],['judge','審査員ID'],['picks','選出作品(1位→)'],['status','状態'],['updated','更新日時'],['submitted','提出日時']] },
   finals:   { sheet: '最終結果', cols: [['year','年度'],['dept','部門ID'],['ranking','最終順位(作品番号・カンマ区切り)'],['specials','特別賞(JSON)'],['updated','更新日時']] },
   log:      { sheet: '履歴',     cols: [['time','日時'],['actor','操作者'],['action','操作'],['detail','内容']] },
-  specials: { sheet: '特別賞選択', cols: [['year','年度'],['judge','審査員ID'],['dept','部門ID'],['no','作品番号'],['updated','更新日時']] },
+  specials: { sheet: '特別賞選択', cols: [['year','年度'],['judge','審査員ID'],['dept','部門ID'],['no','作品番号'],['updated','更新日時'],['status','状態'],['submitted','提出日時']] },
   notified: { sheet: '通知済み', cols: [['key','キー'],['time','日時']] }
 };
 var DEFAULT_POINTS = '10,7,6,5,4,3,2,1';
@@ -167,7 +167,7 @@ function doPost(e) {
   catch (err) { res = { ok: false, error: 'server_error' }; try { log_('system', 'エラー', String(err)); } catch (x) {} }
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
-var MUTATING = { 'judge.special': 1, 'judge.save': 1, 'judge.submit': 1, 'admin.judge.save': 1, 'admin.special.lock': 1, 'admin.special.set': 1, 'admin.judge.regen': 1, 'admin.judge.delete': 1, 'admin.reopen': 1, 'admin.score.edit': 1, 'admin.final.save': 1, 'admin.dept.save': 1, 'admin.year.create': 1, 'admin.config.save': 1 };
+var MUTATING = { 'judge.special': 1, 'judge.special.submit': 1, 'admin.special.reopen': 1, 'judge.save': 1, 'judge.submit': 1, 'admin.judge.save': 1, 'admin.special.lock': 1, 'admin.special.set': 1, 'admin.judge.regen': 1, 'admin.judge.delete': 1, 'admin.reopen': 1, 'admin.score.edit': 1, 'admin.final.save': 1, 'admin.dept.save': 1, 'admin.year.create': 1, 'admin.config.save': 1 };
 function handle_(req) {
   if (!req || typeof req.action !== 'string') return { ok: false, error: 'bad_request' };
   if (MUTATING[req.action]) {
@@ -184,12 +184,14 @@ function route_(req) {
     if (a === 'judge.save') return judgeSave_(j, req, false);
     if (a === 'judge.submit') return judgeSave_(j, req, true);
     if (a === 'judge.special') return judgeSpecial_(j, req);
+    if (a === 'judge.special.submit') return judgeSpecialSubmit_(j);
   }
   if (a.indexOf('admin.') === 0) {
     if (!isAdmin_(req.token)) return { ok: false, error: 'unauthorized' };
     switch (a) {
       case 'admin.overview': return adminOverview_(req.year);
       case 'admin.judge.save': return adminJudgeSave_(req);
+      case 'admin.special.reopen': return adminSpecialReopen_(req);
       case 'admin.special.lock': return adminSpecialLock_(req);
       case 'admin.special.set': return adminSpecialSet_(req);
       case 'admin.judge.regen': return adminJudgeRegen_(req);
@@ -216,6 +218,7 @@ function judgeGet_(j) {
     var sp = read_('specials').filter(function (x) { return str_(x.year) === year && x.judge === j.id; })[0];
     out.award = str_(j.award); out.awardLocked = specialLocked_(year);
     out.special = (sp && parseInt(sp.no, 10) > 0) ? { dept: sp.dept, no: parseInt(sp.no, 10) } : null;
+    out.specialSubmitted = !!(sp && str_(sp.status) === 'submitted'); out.specialSubmittedAt = sp ? str_(sp.submitted) : '';
   }
   return out;
 }
@@ -236,9 +239,21 @@ function judgeSpecial_(j, req) {
     if (no < 1 || no > parseInt(d.count, 10)) return { ok: false, error: 'out_of_range' };
   }
   var rows = read_('specials'), r = rows.filter(function (x) { return str_(x.year) === year && x.judge === j.id; })[0];
+  if (r && str_(r.status) === 'submitted') return { ok: false, error: 'already_submitted' };
   if (!r) { r = { year: year, judge: j.id }; rows.push(r); }
-  r.dept = no > 0 ? d.id : ''; r.no = no > 0 ? no : ''; r.updated = now_();
+  r.dept = no > 0 ? d.id : ''; r.no = no > 0 ? no : ''; r.updated = now_(); r.status = 'draft'; r.submitted = '';
   write_('specials', rows); log_(j.name, award + '選択', no > 0 ? d.name + ' No.' + no : '解除');
+  return { ok: true };
+}
+function judgeSpecialSubmit_(j) {
+  var year = str_(j.year), award = str_(j.award);
+  if (!award) return { ok: false, error: 'no_award' };
+  if (specialLocked_(year)) return { ok: false, error: 'locked' };
+  var rows = read_('specials'), r = rows.filter(function (x) { return str_(x.year) === year && x.judge === j.id; })[0];
+  if (!r || !(parseInt(r.no, 10) > 0)) return { ok: false, error: 'no_selection' };
+  if (str_(r.status) === 'submitted') return { ok: false, error: 'already_submitted' };
+  r.status = 'submitted'; r.submitted = now_(); r.updated = r.submitted; write_('specials', rows);
+  log_(j.name, award + '提出', r.dept + ' No.' + r.no);
   return { ok: true };
 }
 function judgeSave_(j, req, submit) {
@@ -267,7 +282,7 @@ function adminOverview_(year) {
     specialLocked: specialLocked_(year), adminEmail: cfgGet_('adminEmail'), baseUrl: cfgGet_('baseUrl') || DEFAULT_BASE_URL,
     depts: deptsOf_(year).map(function (d) { return { id: d.id, name: d.name, count: parseInt(d.count, 10), points: pointsOf_(d) }; }),
     judges: read_('judges').filter(function (j) { return str_(j.year) === year; }).map(function (j) { return { id: j.id, name: j.name, token: j.token, active: bool_(j.active), order: parseInt(j.order, 10) || 0, award: str_(j.award) }; }),
-    specials: read_('specials').filter(function (x) { return str_(x.year) === year && parseInt(x.no, 10) > 0; }).map(function (x) { return { judge: x.judge, dept: x.dept, no: parseInt(x.no, 10), updated: str_(x.updated) }; }),
+    specials: read_('specials').filter(function (x) { return str_(x.year) === year && parseInt(x.no, 10) > 0; }).map(function (x) { return { judge: x.judge, dept: x.dept, no: parseInt(x.no, 10), updated: str_(x.updated), status: str_(x.status) === 'submitted' ? 'submitted' : 'draft', submitted: str_(x.submitted) }; }),
     scores: read_('scores').filter(function (s) { return str_(s.year) === year; }).map(function (s) { return { dept: s.dept, judge: s.judge, picks: parsePicks_(s.picks), status: s.status, updated: str_(s.updated), submitted: str_(s.submitted) }; }),
     finals: finals,
     log: read_('log').slice(-300).reverse() };
@@ -301,13 +316,19 @@ function adminSpecialSet_(req) {
   var rows = read_('specials'), r = rows.filter(function (x) { return str_(x.year) === year && x.judge === j.id; })[0];
   if (!r) { r = { year: year, judge: j.id }; rows.push(r); }
   var before = r.no ? r.dept + ' No.' + r.no : 'なし';
-  r.dept = no > 0 ? d.id : ''; r.no = no > 0 ? no : ''; r.updated = now_();
+  r.dept = no > 0 ? d.id : ''; r.no = no > 0 ? no : ''; r.updated = now_(); r.status = no > 0 ? 'submitted' : 'draft'; r.submitted = no > 0 ? r.updated : '';
   write_('specials', rows); log_('管理者', j.award + '登録', before + ' → ' + (no > 0 ? d.name + ' No.' + no : '解除'));
   return { ok: true };
 }
 function adminSpecialLock_(req) {
   var year = str_(req.year) || cfgGet_('currentYear');
   cfgSet_('specialLocked|' + year, req.locked ? 'TRUE' : 'FALSE'); log_('管理者', req.locked ? '特別賞を確定(審査員の選び直しを停止)' : '特別賞の確定を解除', year);
+  return { ok: true };
+}
+function adminSpecialReopen_(req) {
+  var year = str_(req.year) || cfgGet_('currentYear'), rows = read_('specials'), r = rows.filter(function (x) { return str_(x.year) === year && x.judge === req.judge; })[0];
+  if (!r || str_(r.status) !== 'submitted') return { ok: false, error: 'not_submitted' };
+  r.status = 'draft'; r.submitted = ''; r.updated = now_(); write_('specials', rows); log_('管理者', '特別賞の再提出を許可', req.judge);
   return { ok: true };
 }
 function adminJudgeRegen_(req) {
