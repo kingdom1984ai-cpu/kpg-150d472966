@@ -101,7 +101,7 @@ function boot() {
  *  審査員画面
  * ===================================================================== */
 function judgeMain() {
-  var S = { data: null, year: "", cur: 0, slots: {}, view: "grid", saveT: null, saveMsg: "" };
+  var S = { data: null, year: "", cur: 0, slots: {}, mode: "browse", view: "grid", saveT: null, saveMsg: "" };
   function lsKey(d) { return "kpgj:" + TOKEN.slice(0, 12) + ":" + S.year + ":" + d; }
   api("judge.get").then(function (r) {
     if (!r.ok) { $app.innerHTML = ""; $app.appendChild(h("div", { class: "sc-center", text: errText(r) })); return; }
@@ -171,25 +171,26 @@ function judgeMain() {
     renderGrid();
   }
   function renderGrid() {
-    var d = dept(), L = d.points.length;
-    var an = awardNote(); if (an) $app.appendChild(an);
-    $app.appendChild(h("div", { class: "sc-guide" }, locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
+    var d = dept(), L = d.points.length, B = S.mode === "browse";
+    var an = B ? null : awardNote(); if (an) $app.appendChild(an);
+    $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、下の「採点する」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
       "写真をタップして拡大し、順位(1位〜" + L + "位)を選んでください。選んだ内容は自動で保存されます。"));
     var grid = h("div", { class: "sc-grid" });
     for (var no = 1; no <= d.count; no++) (function (no) {
       var id = photoId(S.year, d.id, no), r = rankOf(no), img = h("img", { alt: "No. " + pad(no), loading: "lazy" }), ph = h("span", { class: "ph" }, img);
       img.addEventListener("load", function () { ph.classList.add("ld"); });
       if (id) setImg(img, id, 600);
-      grid.appendChild(h("div", { class: "sc-work" + (r ? " on" : ""), onclick: function () { openViewer(no); } },
-        ph, spIs(d.id, no) ? h("span", { class: "sc-star", text: "★" + awardName() }) : null, r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
+      grid.appendChild(h("div", { class: "sc-work" + (!B && r ? " on" : ""), onclick: function () { openViewer(no, B); } },
+        ph, !B && spIs(d.id, no) ? h("span", { class: "sc-star", text: "★" + awardName() }) : null, !B && r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
     })(no);
     $app.appendChild(grid);
-    var s = slots(), bar = h("div", { class: "sc-bar" }, h("div", { class: "sc-slots" }, s.map(function (no, i) {
+    if (B) { $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn primary", style: "flex:1", text: locked() ? "提出内容を見る →" : (S.data.depts.some(function (x) { return S.slots[x.id].some(Boolean); }) ? "採点を続ける →" : "採点する →"), onclick: function () { S.mode = "score"; render(); window.scrollTo(0, 0); } }))); return; }
+    var s = slots(), bar = h("div", { class: "sc-bar" }, h("button", { class: "sc-btn", text: "← 閲覧に戻る", onclick: function () { S.mode = "browse"; render(); window.scrollTo(0, 0); } }), h("div", { class: "sc-slots" }, s.map(function (no, i) {
       return h("div", { class: "sc-slot" + (no ? " f" : "") }, h("b", { text: no ? pad(no) : "—" }), (i + 1) + "位");
     })), h("button", { class: "sc-btn primary", text: locked() ? "結果を見る" : (count() === L ? "確認して提出" : "確認(" + count() + "/" + L + ")"), onclick: function () { S.view = "review"; render(); window.scrollTo(0, 0); } }));
     $app.appendChild(bar);
   }
-  function openViewer(start) {
+  function openViewer(start, browse) {
     var d = dept(), L = d.points.length, no = start, X0 = null;
     var img = h("img", { alt: "" }), cnt = h("span"), rankBox = h("div", { class: "sc-rank" }), ov;
     function show(n) {
@@ -198,7 +199,9 @@ function judgeMain() {
       img.dataset.no = no; drawRank();
     }
     function drawRank() {
-      rankBox.innerHTML = ""; ov && ov.style.setProperty("--rh", awardName() ? "250px" : "150px");
+      rankBox.innerHTML = "";
+      if (browse) { ov && ov.style.setProperty("--rh", "0px"); rankBox.style.display = "none"; return; }
+      ov && ov.style.setProperty("--rh", awardName() ? "250px" : "150px");
       if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
         onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
