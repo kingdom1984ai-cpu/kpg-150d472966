@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223p";
+var BUILD = "20261223q";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -44,25 +44,30 @@ function setImg(img, id, w) {
   img.src = src[0]();
 }
 /* 読むだけの拡大表示(確認画面・管理者画面用)。items = [{ label, id }]。クリックで最大表示 */
+function attachZoom(ov, img) {
+  return window.KPGZoom ? KPGZoom.attach({ stage: ov.querySelector(".stage"), img: img, host: ov, isActive: function () { return ov.classList.contains("max"); } }) : null;
+}
 function openPlain(items, start) {
-  var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), ov;
+  var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), ov, Z = null;
   function show(n) {
-    idx = (n + items.length) % items.length; var it = items[idx]; cnt.textContent = it.label + "  (" + (idx + 1) + " / " + items.length + ")"; img.removeAttribute("src"); img.dataset.k = idx;
+    idx = (n + items.length) % items.length; var it = items[idx]; cnt.textContent = it.label + "  (" + (idx + 1) + " / " + items.length + ")"; img.removeAttribute("src"); img.dataset.k = idx; img.dataset.id = it.id || ""; img.dataset.hid = ""; if (Z) Z.reset();
     if (it.id) { setImg(img, it.id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.k == idx) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + it.id + "=w1800"; }
   }
   function onKey(e) { if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); }
-    else if (e.key === "Escape") { if (ov.classList.contains("max")) ov.classList.remove("max"); else close(); e.preventDefault(); } }
+    else if (e.key === "Escape") { if (ov.classList.contains("max")) { ov.classList.remove("max"); if (Z) Z.reset(); } else close(); e.preventDefault(); } }
   document.addEventListener("keydown", onKey);
   function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; }
   var dn = null, mv = false;
   ov = h("div", { class: "sc-view", style: "--rh:0px", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
-    if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1)); } },
+    if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50 && !(Z && Z.busy())) show(idx + (dx < 0 ? 1 : -1)); } },
     h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
     h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(idx - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(idx + 1); } }));
-  img.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
-  img.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
-  img.addEventListener("click", function () { if (mv) { mv = false; return; } ov.classList.toggle("max"); });
+  Z = attachZoom(ov, img);
+  var stg = ov.querySelector(".stage");
+  stg.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
+  stg.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
+  stg.addEventListener("click", function () { if (mv || (Z && Z.moved())) { mv = false; return; } if (!ov.classList.toggle("max") && Z) Z.reset(); });
   document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
 }
 function toast(msg, ms) { var t = h("div", { class: "sc-toast", text: msg }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 3200); }
@@ -273,19 +278,20 @@ function judgeMain() {
       lk ? null : h("button", { class: "sc-btn primary", style: "flex:1", disabled: !sp, text: sp ? "★" + awardName() + "を提出する" : "作品を選んでください", onclick: submitSpecial })));
   }
   /* 写真をクリック: 1枚表示 ⇔ 画面いっぱいの最大表示(順位パネルを隠す)。スワイプ後のクリックは無視する */
-  function bindMax(ov, img) {
+  function bindMax(ov, img, Z) {
     var dn = null, mv = false;
-    img.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
-    img.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
-    img.addEventListener("click", function () { if (mv) { mv = false; return; } ov.classList.toggle("max"); img.style.cursor = ov.classList.contains("max") ? "zoom-out" : "zoom-in"; });
+    var stg = ov.querySelector(".stage"); /* ポインターが捕捉されるため、クリックは写真ではなく表示領域(stage)で受ける */
+    stg.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
+    stg.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
+    stg.addEventListener("click", function () { if (mv || (Z && Z.moved())) { mv = false; return; } var on = ov.classList.toggle("max"); if (!on && Z) Z.reset(); img.style.cursor = on ? "zoom-out" : "zoom-in"; });
   }
   /* 特別賞の候補(順位をつけた作品)を拡大して見る。ここに「選ぶ」ボタンを置く */
   function openSpecialViewer(items, start) {
-    var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), box = h("div", { class: "sc-rank" }), ov;
+    var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), box = h("div", { class: "sc-rank" }), ov, Z = null;
     function show(n) {
       idx = (n + items.length) % items.length; var it = items[idx];
       cnt.textContent = (idx + 1) + " / " + items.length + "  ·  " + it.d.name + " No. " + pad(it.no);
-      var id = photoId(S.year, it.d.id, it.no); img.removeAttribute("src"); img.dataset.k = idx;
+      var id = photoId(S.year, it.d.id, it.no); img.removeAttribute("src"); img.dataset.k = idx; img.dataset.id = id || ""; img.dataset.hid = ""; if (Z) Z.reset();
       if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.k == idx) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
       draw();
     }
@@ -297,21 +303,21 @@ function judgeMain() {
     }
     function onKey(e) { if (document.querySelector(".sc-ov") || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); }
-      else if (e.key === "Escape") { if (ov.classList.contains("max")) ov.classList.remove("max"); else close(); e.preventDefault(); } }
+      else if (e.key === "Escape") { if (ov.classList.contains("max")) { ov.classList.remove("max"); if (Z) Z.reset(); } else close(); e.preventDefault(); } }
     document.addEventListener("keydown", onKey);
     function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; render(); }
     ov = h("div", { class: "sc-view", style: "--rh:150px", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
-      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1)); } },
+      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50 && !(Z && Z.busy())) show(idx + (dx < 0 ? 1 : -1)); } },
       h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
       h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(idx - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(idx + 1); } }), box);
-    bindMax(ov, img); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
+    Z = attachZoom(ov, img); bindMax(ov, img, Z); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
   }
   function openViewer(start, browse) {
-    var d = dept(), L = d.points.length, no = start, X0 = null;
+    var d = dept(), L = d.points.length, no = start, X0 = null, Z = null;
     var img = h("img", { alt: "" }), cnt = h("span"), rankBox = h("div", { class: "sc-rank" }), ov;
     function show(n) {
       no = (n - 1 + d.count) % d.count + 1; cnt.textContent = "No. " + pad(no) + "  / " + pad(d.count);
-      var id = photoId(S.year, d.id, no); img.removeAttribute("src"); if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.no == no) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
+      var id = photoId(S.year, d.id, no); img.removeAttribute("src"); img.dataset.id = id || ""; img.dataset.hid = ""; if (Z) Z.reset(); if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.no == no) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
       img.dataset.no = no; drawRank();
     }
     function drawRank() {
@@ -337,17 +343,17 @@ function judgeMain() {
       var k = e.key;
       if (k === "ArrowRight") { show(no + 1); e.preventDefault(); }
       else if (k === "ArrowLeft") { show(no - 1); e.preventDefault(); }
-      else if (k === "Escape") { if (ov.classList.contains("max")) ov.classList.remove("max"); else close(); e.preventDefault(); }
+      else if (k === "Escape") { if (ov.classList.contains("max")) { ov.classList.remove("max"); if (Z) Z.reset(); } else close(); e.preventDefault(); }
       else if (!browse && !locked() && /^[1-9]$/.test(k) && +k <= L) { /* 数字キー: 順位を付ける(すでに同じ順位ならそのまま。別の写真に付いている順位は確認が出る) */
         if (rankOf(no) !== +k) assign(no, +k, drawRank); e.preventDefault(); }
     }
     document.addEventListener("keydown", onKey);
     function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; render(); }
     ov = h("div", { class: "sc-view", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
-      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(no + (dx < 0 ? 1 : -1)); } },
+      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50 && !(Z && Z.busy())) show(no + (dx < 0 ? 1 : -1)); } },
       h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
       h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(no - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(no + 1); } }), rankBox);
-    bindMax(ov, img); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
+    Z = attachZoom(ov, img); bindMax(ov, img, Z); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
   }
   function renderReview() {
     var d = dept(), L = d.points.length, s = slots(), an = awardNote(); if (an) $app.appendChild(an);
