@@ -148,10 +148,11 @@ function judgeMain() {
     dialog("特別賞の提出", awardName() + "として " + spDeptName() + " No. " + pad(S.data.special.no) + " を提出します。提出後は変更できません(変更には管理者の修正が必要です)。よろしいですか?", [{ label: "戻る" }, { label: "提出する", primary: true, fn: function () {
       api("judge.special.submit").then(function (r) { if (r.ok) { S.data.specialSubmitted = true; toast(awardName() + "を提出しました"); render(); } else toast(errText(r), 5000); }).catch(function () { toast("通信に失敗しました。", 4000); }); } }]);
   }
-  function awardNote() { if (!awardName()) return null;
+  function awardNote(B) { if (!awardName()) return null;
     var sp = S.data.special, box = h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"));
     if (S.data.specialSubmitted) box.appendChild(h("span", {}, "提出済み: " + spDeptName() + " No. " + pad(sp.no) + "(変更できません。変更が必要な場合は管理者に連絡してください)"));
     else if (S.data.awardLocked) box.appendChild(h("span", {}, "特別賞は確定されたため、変更できません。"));
+    else if (B) box.appendChild(h("span", {}, (sp ? "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + "。" : "まだ選んでいません。") + "選ぶときは、下の「採点する」を押し、写真を拡大して「" + awardName() + "に選ぶ」を押してください。"));
     else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。決まったら提出してください。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を提出する", onclick: submitSpecial })); }
     else box.appendChild(h("span", {}, "まだ選んでいません。写真を拡大し、「" + awardName() + "に選ぶ」を押してから、提出してください。"));
     return box; }
@@ -172,7 +173,7 @@ function judgeMain() {
   }
   function renderGrid() {
     var d = dept(), L = d.points.length, B = S.mode === "browse";
-    var an = B ? null : awardNote(); if (an) $app.appendChild(an);
+    var an = awardNote(B); if (an) $app.appendChild(an);
     $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、下の「採点する」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
       "写真をタップして拡大し、順位(1位〜" + L + "位)を選んでください。選んだ内容は自動で保存されます。"));
     var grid = h("div", { class: "sc-grid" });
