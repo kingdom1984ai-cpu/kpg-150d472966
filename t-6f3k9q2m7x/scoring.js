@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223j";
+var BUILD = "20261223k";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -174,7 +174,7 @@ function judgeMain() {
   }
   function submitSpecial() {
     dialog("特別賞の提出", awardName() + "として " + spDeptName() + " No. " + pad(S.data.special.no) + " を提出します。提出後は変更できません(変更には管理者の修正が必要です)。よろしいですか?", [{ label: "戻る" }, { label: "提出する", primary: true, fn: function () {
-      api("judge.special.submit").then(function (r) { if (r.ok) { S.data.specialSubmitted = true; toast(awardName() + "を提出しました"); render(); } else toast(errText(r), 5000); }).catch(function () { toast("通信に失敗しました。", 4000); }); } }]);
+      toast("提出しています…", 6000); api("judge.special.submit").then(function (r) { if (r.ok) { S.data.specialSubmitted = true; toast(awardName() + "を提出しました"); render(); } else toast(errText(r), 5000); }).catch(function () { toast("通信に失敗しました。", 4000); }); } }]);
   }
   function awardNote(B) { if (!awardName()) return null;
     var sp = S.data.special, box = h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"));
@@ -239,7 +239,7 @@ function judgeMain() {
       if (browse) { ov && ov.style.setProperty("--rh", "0px"); rankBox.style.display = "none"; return; }
       ov && ov.style.setProperty("--rh", awardAvail() ? "310px" : "230px");
       if (awardAvail()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
-        onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
+        onclick: function () { var pr = setSpecial(d.id, on ? 0 : no); drawRank(); /* 押した瞬間に画面を切り替える(サーバーの返事は待たない。失敗したら元に戻す) */ pr.then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
       var cur = rankOf(no), s = slots();
       rankBox.appendChild(h("p", { text: cur ? "No. " + pad(no) + " は " + cur + "位 です。変更するには別の順位を選んでください。" : "No. " + pad(no) + " に付ける順位を選んでください。" }));
