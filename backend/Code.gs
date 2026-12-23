@@ -197,6 +197,7 @@ function route_(req) {
       case 'admin.judge.regen': return adminJudgeRegen_(req);
       case 'admin.judge.delete': return adminJudgeDelete_(req);
       case 'admin.reopen': return adminReopen_(req);
+      case 'admin.reset': return adminReset_(req);
       case 'admin.score.edit': return adminScoreEdit_(req);
       case 'admin.final.save': return adminFinalSave_(req);
       case 'admin.dept.save': return adminDeptSave_(req);
@@ -210,7 +211,7 @@ function route_(req) {
 /* 審査員 */
 function judgeGet_(j) {
   var year = str_(j.year), sc = read_('scores');
-  var out = { ok: true, judge: { name: j.name }, year: year, depts: deptsOf_(year).map(function (d) {
+  var out = { ok: true, resetNo: cfgGet_('resetNo') || '0', judge: { name: j.name }, year: year, depts: deptsOf_(year).map(function (d) {
     var s = findScore_(sc, year, d.id, j.id);
     return { id: d.id, name: d.name, count: parseInt(d.count, 10), points: pointsOf_(d), status: s ? s.status : 'none', picks: s ? parsePicks_(s.picks) : [], submitted: s ? str_(s.submitted) : '' };
   }) };
@@ -350,6 +351,19 @@ function adminReopen_(req) {
   s.status = 'draft'; s.submitted = ''; s.updated = now_(); write_('scores', rows); clearNotified_(str_(req.year), req.dept);
   log_('管理者', '再提出を許可', req.judge + ' / ' + req.dept);
   return { ok: true };
+}
+/* 採点データのリセット: 採点・特別賞の選択・通知済みを消し、リセット番号を1つ上げる(端末に残った古い下書きを無効にする)。審査員・URL・部門・賞名・最終結果は消さない */
+function adminReset_(req) {
+  if (req.confirm !== 'RESET') return { ok: false, error: 'bad_request' };
+  var year = str_(req.year), only = req.judge ? str_(req.judge) : '';
+  var keep = function (x) { return !(str_(x.year) === year && (!only || str_(x.judge) === only)); };
+  var n1 = read_('scores').length, n2 = read_('specials').length;
+  write_('scores', read_('scores').filter(keep));
+  write_('specials', read_('specials').filter(keep));
+  write_('notified', read_('notified').filter(function (n) { return n.key.indexOf(year + '|') !== 0; }));
+  var no = (parseInt(cfgGet_('resetNo') || '0', 10) || 0) + 1; cfgSet_('resetNo', String(no));
+  log_('管理者', '採点データのリセット', (only || '全員') + ' / ' + year + ' (採点' + (n1 - read_('scores').length) + '件・特別賞' + (n2 - read_('specials').length) + '件) リセット番号' + no);
+  return { ok: true, resetNo: no };
 }
 function adminScoreEdit_(req) {
   var year = str_(req.year), d = deptsOf_(year).filter(function (x) { return x.id === req.dept; })[0];
