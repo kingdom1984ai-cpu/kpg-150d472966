@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223g";
+var BUILD = "20261223h";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -79,7 +79,7 @@ css.textContent =
 ".sc-view img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
 ".sc-view .top button,.sc-view .nv{appearance:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;padding:10px}.sc-view .nv{z-index:5;position:absolute;top:40%;font-size:30px;opacity:.7}.sc-view .nv.l{left:0}.sc-view .nv.r{right:0}" +
 ".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
-".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used{background:#2a1215;border-color:#a3182a;border-style:dashed}.sc-rb.used small{color:#ff9aa6;font-size:9px}.sc-undo{display:block;margin:8px auto 0;background:none;border:1px solid #888;color:#fff;padding:7px 14px;font-size:12px;cursor:pointer}" +
+".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used{background:#2a1215;border-color:#a3182a;border-style:dashed}.sc-rb.used small{color:#ff9aa6;font-size:10px;white-space:nowrap}.sc-undo{display:block;margin:8px auto 0;background:none;border:1px solid #888;color:#fff;padding:7px 14px;font-size:12px;cursor:pointer}" +
 ".sc-rank .clr{margin-top:8px;font-size:12px;color:#ccc;background:none;border:1px solid #555;padding:6px 12px;cursor:pointer}" +
 ".sc-cols{display:flex;align-items:center;justify-content:flex-end;gap:4px;max-width:1500px;margin:6px auto 0;padding:0 12px}.sc-cols span{font:10px/1 var(--sans);letter-spacing:.2em;color:#8a8a8a;margin-right:8px}.sc-cols button{appearance:none;background:none;border:1px solid transparent;width:34px;height:34px;cursor:pointer;font:13px/1 var(--sans);color:#8a8a8a}.sc-cols button[aria-pressed=true]{color:#111;border-color:#111}" +
 ".sc-star{position:absolute;top:8px;right:8px;background:#b7791f;color:#fff;font:700 12px/1 var(--sans);padding:6px 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-awardbar{max-width:760px;margin:10px auto 0;padding:10px 14px;border:1px solid #b7791f;background:#fff8e8;font-size:13px;line-height:1.7;color:#5b4310}.sc-award{display:block;width:92%;max-width:420px;margin:0 auto 8px;appearance:none;border:2px solid #f6d98f;background:#b7791f;color:#fff;padding:12px 14px;font:700 15px/1.2 var(--sans);letter-spacing:.06em;cursor:pointer}.sc-award.on{background:#fff;color:#8a5a00;border-color:#b7791f}.sc-award[disabled]{opacity:.6}.sc-sp{border:1px solid #b7791f;background:#fff8e8;padding:12px 14px;margin:14px 0}.sc-sp h2{margin-top:0}" +
@@ -242,7 +242,7 @@ function judgeMain() {
       rankBox.appendChild(h("p", { text: cur ? "No. " + pad(no) + " は " + cur + "位 です。変更するには別の順位を選んでください。" : "No. " + pad(no) + " に付ける順位を選んでください。" }));
       var rr = h("div", { class: "rr" }); for (var i = 1; i <= L; i++) (function (i) {
         var used = s[i - 1] && s[i - 1] !== no;
-        rr.appendChild(h("button", { class: "sc-rb" + (cur === i ? " cur" : "") + (used ? " used" : ""), onclick: function () { assign(no, cur === i ? 0 : i, drawRank); } }, i + "位", h("small", { text: used ? "No." + pad(s[i - 1]) + " 使用中" : d.points[i - 1] + "点" })));
+        rr.appendChild(h("button", { class: "sc-rb" + (cur === i ? " cur" : "") + (used ? " used" : ""), onclick: function () { assign(no, cur === i ? 0 : i, drawRank); } }, i + "位", h("small", { text: used ? "No." + pad(s[i - 1]) : d.points[i - 1] + "点" })));
       })(i);
       rankBox.appendChild(rr);
       if (cur) rankBox.appendChild(h("button", { class: "clr", text: "この作品の順位を外す", onclick: function () { assign(no, 0, drawRank); } }));
