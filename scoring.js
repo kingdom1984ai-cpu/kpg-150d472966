@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223i";
+var BUILD = "20261223j";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -161,6 +161,9 @@ function judgeMain() {
   }
   function rankOf(no) { return slots().indexOf(no) + 1; }
   function awardName() { return S.data.award || ""; }
+  function allSubmitted() { return S.data.depts.every(function (x) { return x.status === "submitted"; }); }
+  /* 特別賞は、2部門の採点を提出した後に選ぶ */
+  function awardAvail() { return !!awardName() && allSubmitted(); }
   function spLocked() { return !!S.data.awardLocked || !!S.data.specialSubmitted; }
   function spIs(dId, no) { var sp = S.data.special; return !!(sp && sp.dept === dId && sp.no === no); }
   function spDeptName() { var sp = S.data.special, n = ""; if (sp) S.data.depts.forEach(function (x) { if (x.id === sp.dept) n = x.name; }); return n; }
@@ -177,7 +180,7 @@ function judgeMain() {
     var sp = S.data.special, box = h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"));
     if (S.data.specialSubmitted) box.appendChild(h("span", {}, "提出済み: " + spDeptName() + " No. " + pad(sp.no) + "(変更できません。変更が必要な場合は管理者に連絡してください)"));
     else if (S.data.awardLocked) box.appendChild(h("span", {}, "特別賞は確定されたため、変更できません。"));
-    else if (B) box.appendChild(h("span", {}, (sp ? "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + "。" : "まだ選んでいません。") + "選ぶときは、下の「採点する」を押し、写真を拡大して「" + awardName() + "に選ぶ」を押してください。"));
+    else if (!allSubmitted()) box.appendChild(h("span", {}, "2部門の採点を提出すると、続けてこの賞を選べます。まずは採点を進めてください。"));
     else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。決まったら提出してください。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を提出する", onclick: submitSpecial })); }
     else box.appendChild(h("span", {}, "まだ選んでいません。写真を拡大し、「" + awardName() + "に選ぶ」を押してから、提出してください。"));
     return box; }
@@ -234,8 +237,8 @@ function judgeMain() {
     function drawRank() {
       rankBox.innerHTML = "";
       if (browse) { ov && ov.style.setProperty("--rh", "0px"); rankBox.style.display = "none"; return; }
-      ov && ov.style.setProperty("--rh", awardName() ? "310px" : "230px");
-      if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
+      ov && ov.style.setProperty("--rh", awardAvail() ? "310px" : "230px");
+      if (awardAvail()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
         onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
       var cur = rankOf(no), s = slots();
@@ -300,7 +303,8 @@ function judgeMain() {
   function renderDone() {
     var d = dept(), other = S.data.depts.filter(function (x) { return x.id !== d.id && x.status !== "submitted"; })[0];
     $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: "提出が完了しました" }), h("p", { text: d.name + "部門の採点を受け付けました。ありがとうございました。" }),
-      other ? h("p", { style: "margin-top:12px;color:#a3182a", text: "「" + other.name + "」部門は、まだ提出されていません。" }) : h("p", { style: "margin-top:12px", text: "すべての部門の提出が完了しました。" }),
+      other ? h("p", { style: "margin-top:12px;color:#a3182a", text: "「" + other.name + "」部門は、まだ提出されていません。" }) : h("p", { style: "margin-top:12px", text: "すべての部門の提出が完了しました。" + (awardAvail() && !spLocked() ? "続けて、" + awardName() + "を選んでください。" : "") }),
+      (!other && awardAvail() && !spLocked()) ? h("button", { class: "sc-btn primary", style: "margin-top:16px", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.cur = 0; S.view = "grid"; render(); window.scrollTo(0, 0); } }) : null,
       h("div", { class: "sc-row", style: "justify-content:center;margin-top:24px" },
         h("button", { class: "sc-btn", text: "提出内容を見る", onclick: function () { S.view = "review"; render(); } }),
         other ? h("button", { class: "sc-btn primary", text: other.name + "へ進む", onclick: function () { S.cur = S.data.depts.indexOf(other); S.view = "grid"; render(); window.scrollTo(0, 0); } }) : null)));
