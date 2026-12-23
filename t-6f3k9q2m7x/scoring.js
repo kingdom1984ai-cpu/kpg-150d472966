@@ -3,6 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
+var BUILD = "20261223c";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -76,7 +77,7 @@ css.textContent =
 ".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
 ".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used small{color:#e8a0a8}" +
 ".sc-rank .clr{margin-top:8px;font-size:12px;color:#ccc;background:none;border:1px solid #555;padding:6px 12px;cursor:pointer}" +
-".sc-star{position:absolute;top:8px;right:8px;background:#b7791f;color:#fff;font:700 12px/1 var(--sans);padding:6px 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-awardbar{max-width:760px;margin:10px auto 0;padding:10px 14px;border:1px solid #b7791f;background:#fff8e8;font-size:13px;line-height:1.7;color:#5b4310}.sc-award{margin-top:8px;appearance:none;border:1px solid #b7791f;background:#2a2108;color:#f6d98f;padding:8px 14px;font:13px/1.2 var(--sans);cursor:pointer}.sc-award.on{background:#b7791f;color:#fff}.sc-sp{border:1px solid #b7791f;background:#fff8e8;padding:12px 14px;margin:14px 0}.sc-sp h2{margin-top:0}" +
+".sc-star{position:absolute;top:8px;right:8px;background:#b7791f;color:#fff;font:700 12px/1 var(--sans);padding:6px 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-awardbar{max-width:760px;margin:10px auto 0;padding:10px 14px;border:1px solid #b7791f;background:#fff8e8;font-size:13px;line-height:1.7;color:#5b4310}.sc-award{display:block;width:92%;max-width:420px;margin:0 auto 8px;appearance:none;border:2px solid #f6d98f;background:#b7791f;color:#fff;padding:12px 14px;font:700 15px/1.2 var(--sans);letter-spacing:.06em;cursor:pointer}.sc-award.on{background:#fff;color:#8a5a00;border-color:#b7791f}.sc-award[disabled]{opacity:.6}.sc-sp{border:1px solid #b7791f;background:#fff8e8;padding:12px 14px;margin:14px 0}.sc-sp h2{margin-top:0}" +
 ".sc-list{max-width:760px;margin:0 auto;padding:8px 14px}.sc-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.sc-li .rk{width:64px;font:600 22px/1.1 var(--serif);color:#a3182a}.sc-li .rk small{display:block;font:11px/1.3 var(--sans);color:#777}" +
 ".sc-li img{width:56px;height:70px;object-fit:contain;background:#f3f3f3}.sc-li .nm{flex:1;font:600 16px/1 var(--serif);letter-spacing:.12em}.sc-li .ct button{margin-left:4px}" +
 ".sc-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sc-row.end{justify-content:flex-end;margin-top:16px}.sc-center{text-align:center;padding:40px 18px}.sc-done h2{font:400 24px/1.4 var(--serif);letter-spacing:.2em;margin-bottom:14px}" +
@@ -89,7 +90,15 @@ css.textContent =
 ".sc-url{font:12px/1.4 monospace;word-break:break-all;color:#555}@media (max-width:640px){.sc-grid{grid-template-columns:repeat(2,1fr)}table.sc-t{font-size:12px}.sc-li .rk{width:54px}}";
 document.head.appendChild(css);
 
+/* 古い画面を開いたままのとき(スマホのタブを開きっぱなしなど)は、新しい版があれば自動で読み込み直す */
+function checkBuild() {
+  fetch("scoring.js?x=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = /var BUILD = "([0-9a-z]+)"/.exec(t); if (m && m[1] !== BUILD) location.reload();
+  }).catch(function () {});
+}
+document.addEventListener("visibilitychange", function () { if (!document.hidden) checkBuild(); });
 function boot() {
+  checkBuild();
   document.body.classList.add("sc"); document.documentElement.style.scrollBehavior = "auto";
   $app = h("div", { id: "sc" }); document.body.appendChild($app);
   if (!CFG.endpoint) { $app.appendChild(h("div", { class: "sc-center", text: "採点システムは準備中です。" })); return; }
