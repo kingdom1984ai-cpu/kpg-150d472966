@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223m";
+var BUILD = "20261223n";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -42,6 +42,28 @@ function setImg(img, id, w) {
   var i = 0, src = [function () { return "https://lh3.googleusercontent.com/d/" + id + "=w" + w; }, function () { return "https://drive.google.com/thumbnail?id=" + id + "&sz=w" + w; }];
   img.onerror = function () { if (++i < src.length) img.src = src[i](); else img.onerror = null; };
   img.src = src[0]();
+}
+/* 読むだけの拡大表示(確認画面・管理者画面用)。items = [{ label, id }]。クリックで最大表示 */
+function openPlain(items, start) {
+  var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), ov;
+  function show(n) {
+    idx = (n + items.length) % items.length; var it = items[idx]; cnt.textContent = it.label + "  (" + (idx + 1) + " / " + items.length + ")"; img.removeAttribute("src"); img.dataset.k = idx;
+    if (it.id) { setImg(img, it.id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.k == idx) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + it.id + "=w1800"; }
+  }
+  function onKey(e) { if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); }
+    else if (e.key === "Escape") { if (ov.classList.contains("max")) ov.classList.remove("max"); else close(); e.preventDefault(); } }
+  document.addEventListener("keydown", onKey);
+  function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; }
+  var dn = null, mv = false;
+  ov = h("div", { class: "sc-view", style: "--rh:0px", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
+    if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1)); } },
+    h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
+    h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(idx - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(idx + 1); } }));
+  img.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
+  img.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
+  img.addEventListener("click", function () { if (mv) { mv = false; return; } ov.classList.toggle("max"); });
+  document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
 }
 function toast(msg, ms) { var t = h("div", { class: "sc-toast", text: msg }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 3200); }
 function dialog(title, body, buttons) {
@@ -332,7 +354,7 @@ function judgeMain() {
     $app.appendChild(h("div", { class: "sc-guide" }, locked() ? "提出済みの内容です。" : "順位の入れ替えは ↑↓ で行います。内容を確認し、よろしければ「提出する」を押してください。"));
     var list = h("div", { class: "sc-list" });
     s.forEach(function (no, i) {
-      var img = h("img", { alt: "" }); if (no) setImg(img, photoId(S.year, d.id, no), 300);
+      var img = h("img", { alt: "", style: "cursor:zoom-in", onclick: function () { var its = []; s.forEach(function (n2, k) { if (n2) its.push({ label: (k + 1) + "位  No. " + pad(n2), id: photoId(S.year, d.id, n2), no: n2 }); }); openPlain(its, its.map(function (x) { return x.no; }).indexOf(no)); } }); if (no) setImg(img, photoId(S.year, d.id, no), 300);
       list.appendChild(h("div", { class: "sc-li" }, h("div", { class: "rk" }, (i + 1) + "位", h("small", { text: d.points[i] + "点" })),
         no ? img : h("div", { style: "width:56px" }), h("div", { class: "nm", text: no ? "No. " + pad(no) : "未選択" }),
         locked() ? null : h("div", { class: "ct" }, no ? [
@@ -441,7 +463,7 @@ function adminMain() {
     var o = S.o, box = h("div", { class: "sc-sp" }, h("h2", { text: "表彰対象(優勝・2位・特別賞)" }));
     var tb = h("table", { class: "sc-t" }, h("tr", {}, ["区分", "作品", "備考"].map(function (t) { return h("th", { text: t }); })));
     function row(label, dId, no, note) {
-      var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3" }); var id = no ? photoId(S.year, dId, no) : null; if (id) setImg(img, id, 120);
+      var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3;cursor:zoom-in", onclick: function () { openPlain([{ label: deptName(dId) + " No. " + pad(no), id: photoId(S.year, dId, no) }], 0); } }); var id = no ? photoId(S.year, dId, no) : null; if (id) setImg(img, id, 120);
       tb.appendChild(h("tr", {}, h("td", { class: "l", text: label }), h("td", { class: "l" }, no ? [img, deptName(dId) + " No. " + pad(no)] : "—"), h("td", { text: note || "" })));
     }
     o.depts.forEach(function (d) {
@@ -471,7 +493,7 @@ function adminMain() {
       var tb = h("table", { class: "sc-t" }, h("tr", {}, h("th", { text: "順位" }), h("th", { text: "作品" }), aj.map(function (j) { return h("th", { text: j.name }); }), h("th", { text: "合計" }), h("th", { text: "備考" }), awj.length ? h("th", { text: "特別賞に選ぶ" }) : null));
       var rows = c.rows.slice(); if (S.showAll) for (var n = 1; n <= d.count; n++) if (!rows.some(function (r) { return r.no === n; })) rows.push({ no: n, total: 0, per: {}, rank: "-", tie: false });
       rows.forEach(function (r) {
-        var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3" }); var id = photoId(S.year, d.id, r.no); if (id) setImg(img, id, 120);
+        var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3;cursor:zoom-in", onclick: function () { openPlain(rows.map(function (x) { return { label: d.name + " No. " + pad(x.no), id: photoId(S.year, d.id, x.no) }; }), rows.indexOf(r)); } }); var id = photoId(S.year, d.id, r.no); if (id) setImg(img, id, 120);
         tb.appendChild(h("tr", { class: (r.tie ? "tie " : "") + (typeof r.rank === "number" && r.rank <= 3 ? "top3" : "") }, h("td", { text: r.rank }), h("td", {}, img, "No. " + pad(r.no)),
           aj.map(function (j) { return h("td", { text: r.per[j.id] || "" }); }), h("td", { text: r.total, style: "font-weight:700" }), h("td", { text: r.tie ? "同点" : (typeof r.rank === "number" && r.rank <= 3 ? "上位3" : "") }),
           awj.length ? h("td", {}, awj.map(function (j) { var sp = S.o.specials.filter(function (x) { return x.judge === j.id; })[0], on = !!(sp && sp.dept === d.id && sp.no === r.no);
