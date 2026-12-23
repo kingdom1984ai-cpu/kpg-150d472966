@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223h";
+var BUILD = "20261223i";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -122,7 +122,7 @@ function judgeMain() {
     S.data = r; S.year = r.year;
     r.depts.forEach(function (d) {
       var s = []; for (var i = 0; i < d.points.length; i++) s.push(d.picks[i] || 0);
-      if (d.status !== "submitted" && !s.some(Boolean)) { try { var l = JSON.parse(localStorage.getItem(lsKey(d.id)) || "null"); if (l && l.length === s.length) s = l; } catch (e) {} }
+      if (d.status !== "submitted" && !s.some(Boolean)) { try { var l = JSON.parse(localStorage.getItem(lsKey(d.id)) || "null"); /* 下書きは「リセット番号」が今と同じときだけ復元する(管理者がデータを消した後は、端末の古い下書きを捨てる) */ if (l && l.rv === String(r.resetNo || "0") && l.s && l.s.length === s.length) s = l.s; else localStorage.removeItem(lsKey(d.id)); } catch (e) {} }
       S.slots[d.id] = s;
     });
     /* すでに採点を始めている(または提出済みの)ときは、最初から採点画面を開く */
@@ -136,7 +136,7 @@ function judgeMain() {
   function count() { return slots().filter(Boolean).length; }
   function setSaveMsg(m) { S.saveMsg = m; var e = document.getElementById("sc-save"); if (e) e.textContent = m; }
   function changed() {
-    var d = dept(); try { localStorage.setItem(lsKey(d.id), JSON.stringify(slots())); } catch (e) {}
+    var d = dept(); try { localStorage.setItem(lsKey(d.id), JSON.stringify({ rv: String(S.data.resetNo || "0"), s: slots() })); } catch (e) {}
     setSaveMsg("保存中…"); clearTimeout(S.saveT);
     S.saveT = setTimeout(function () { save(d, true); }, 700);
   }
@@ -449,6 +449,10 @@ function adminMain() {
           h("button", { class: "sc-btn sm", text: "削除", onclick: function () { dialog("審査員の削除", j.name + "さんを削除します。(採点済みの場合は削除できません。その場合は「有効」を外してください)", [{ label: "やめる" }, { label: "削除する", primary: true, fn: function () { act("admin.judge.delete", { id: j.id }, "削除しました"); } }]); } }))));
     });
     w.appendChild(tb);
+    var rs = h("select", { class: "sc-in", style: "max-width:220px" }, h("option", { value: "", text: "全員" })); S.o.judges.forEach(function (j) { rs.appendChild(h("option", { value: j.id, text: j.name })); });
+    w.appendChild(h("h2", { text: "採点データのリセット" }));
+    w.appendChild(h("p", { class: "sc-note", text: "選んだ審査員(または全員)の、採点・特別賞の選択・通知の記録を消します。審査員の登録、専用URL、部門、賞名、最終結果は消えません。審査員の端末に残った古い下書きも、使われなくなります。元に戻せません。" }));
+    w.appendChild(h("div", { class: "sc-row" }, rs, h("button", { class: "sc-btn", text: "データを消す(リセット)", onclick: function () { var who = rs.value ? rs.options[rs.selectedIndex].text + "さん" : "全員"; dialog("採点データのリセット", who + "の採点・特別賞の選択を、すべて消します。元に戻せません。よろしいですか?", [{ label: "やめる" }, { label: "消す", primary: true, fn: function () { act("admin.reset", { judge: rs.value, confirm: "RESET" }, "リセットしました"); } }]); } })));
     var nn = h("input", { class: "sc-in", placeholder: "新しい審査員の氏名", style: "max-width:280px" });
     w.appendChild(h("h2", { text: "審査員を追加" })); w.appendChild(h("div", { class: "sc-row" }, nn, h("button", { class: "sc-btn", text: "追加", onclick: function () { act("admin.judge.save", { judge: { name: nn.value } }, "追加しました"); } })));
   }
