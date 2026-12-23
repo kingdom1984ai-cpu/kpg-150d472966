@@ -84,7 +84,7 @@ footer{text-align:center;color:var(--mute);font:10px/1 var(--sans);letter-spacin
 (function(){
 "use strict";
 /* 採点用の専用URL(#/judge/… #/admin/…)のときだけ採点画面を読み込む。通常のギャラリーには影響しない */
-if(/^#\/(judge|admin)\/[A-Za-z0-9]+/.test(location.hash)){var sc=document.createElement("script");sc.src="scoring.js?v=20261222a";document.head.appendChild(sc);return}
+if(/^#\/(judge|admin)\/[A-Za-z0-9]+/.test(location.hash)){var sc=document.createElement("script");sc.src="scoring.js?v="+Date.now();document.head.appendChild(sc);return}
 var ALL=window.GALLERY_DATA,C=window.GALLERY_CONFIG||{};
 var D=null;
 var PALETTE=["#a3182a"];
