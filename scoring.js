@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223f";
+var BUILD = "20261223g";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -47,6 +47,10 @@ function toast(msg, ms) { var t = h("div", { class: "sc-toast", text: msg }); do
 function dialog(title, body, buttons) {
   var ov = h("div", { class: "sc-ov" }), box = h("div", { class: "sc-dlg" }, h("h3", { text: title }), typeof body === "string" ? h("p", { text: body }) : body,
     h("div", { class: "sc-row end" }, buttons.map(function (b) { return h("button", { class: "sc-btn" + (b.primary ? " primary" : ""), text: b.label, onclick: function () { ov.remove(); b.fn && b.fn(); } }); })));
+  function dk(e) { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); gone(); } else if (e.key === "Enter") { var pb = box.querySelector(".sc-btn.primary"); if (pb) { e.preventDefault(); e.stopImmediatePropagation(); pb.click(); } } }
+  function gone() { document.removeEventListener("keydown", dk, true); ov.remove(); }
+  document.addEventListener("keydown", dk, true);
+  box.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".sc-btn")) document.removeEventListener("keydown", dk, true); });
   ov.appendChild(box); document.body.appendChild(ov); return ov;
 }
 
@@ -244,7 +248,18 @@ function judgeMain() {
       if (cur) rankBox.appendChild(h("button", { class: "clr", text: "この作品の順位を外す", onclick: function () { assign(no, 0, drawRank); } }));
       if (canUndo()) rankBox.appendChild(h("button", { class: "sc-undo", text: "↩ 直前の操作を元に戻す", onclick: function () { undo(drawRank); } }));
     }
-    function close() { ov.remove(); document.body.style.overflow = ""; render(); }
+    function onKey(e) {
+      if (document.querySelector(".sc-ov")) return; /* 確認ダイアログが出ているときは何もしない */
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var k = e.key;
+      if (k === "ArrowRight") { show(no + 1); e.preventDefault(); }
+      else if (k === "ArrowLeft") { show(no - 1); e.preventDefault(); }
+      else if (k === "Escape") { close(); e.preventDefault(); }
+      else if (!browse && !locked() && /^[1-9]$/.test(k) && +k <= L) { /* 数字キー: 順位を付ける(すでに同じ順位ならそのまま。別の写真に付いている順位は確認が出る) */
+        if (rankOf(no) !== +k) assign(no, +k, drawRank); e.preventDefault(); }
+    }
+    document.addEventListener("keydown", onKey);
+    function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; render(); }
     ov = h("div", { class: "sc-view", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
       if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(no + (dx < 0 ? 1 : -1)); } },
       h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
