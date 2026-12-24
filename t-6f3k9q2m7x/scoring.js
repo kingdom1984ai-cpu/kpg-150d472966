@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223i";
+var BUILD = "20261223q";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -43,6 +43,33 @@ function setImg(img, id, w) {
   img.onerror = function () { if (++i < src.length) img.src = src[i](); else img.onerror = null; };
   img.src = src[0]();
 }
+/* 読むだけの拡大表示(確認画面・管理者画面用)。items = [{ label, id }]。クリックで最大表示 */
+function attachZoom(ov, img) {
+  return window.KPGZoom ? KPGZoom.attach({ stage: ov.querySelector(".stage"), img: img, host: ov, isActive: function () { return ov.classList.contains("max"); } }) : null;
+}
+function openPlain(items, start) {
+  var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), ov, Z = null;
+  function show(n) {
+    idx = (n + items.length) % items.length; var it = items[idx]; cnt.textContent = it.label + "  (" + (idx + 1) + " / " + items.length + ")"; img.removeAttribute("src"); img.dataset.k = idx; img.dataset.id = it.id || ""; img.dataset.hid = ""; if (Z) Z.reset();
+    if (it.id) { setImg(img, it.id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.k == idx) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + it.id + "=w1800"; }
+  }
+  function onKey(e) { if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); }
+    else if (e.key === "Escape") { if (ov.classList.contains("max")) { ov.classList.remove("max"); if (Z) Z.reset(); } else close(); e.preventDefault(); } }
+  document.addEventListener("keydown", onKey);
+  function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; }
+  var dn = null, mv = false;
+  ov = h("div", { class: "sc-view", style: "--rh:0px", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
+    if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50 && !(Z && Z.busy())) show(idx + (dx < 0 ? 1 : -1)); } },
+    h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
+    h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(idx - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(idx + 1); } }));
+  Z = attachZoom(ov, img);
+  var stg = ov.querySelector(".stage");
+  stg.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
+  stg.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
+  stg.addEventListener("click", function () { if (mv || (Z && Z.moved())) { mv = false; return; } if (!ov.classList.toggle("max") && Z) Z.reset(); });
+  document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
+}
 function toast(msg, ms) { var t = h("div", { class: "sc-toast", text: msg }); document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 3200); }
 function dialog(title, body, buttons) {
   var ov = h("div", { class: "sc-ov" }), box = h("div", { class: "sc-dlg" }, h("h3", { text: title }), typeof body === "string" ? h("p", { text: body }) : body,
@@ -70,13 +97,13 @@ css.textContent =
 ".sc-work{position:relative;cursor:pointer;background:#fff}.sc-work .ph{display:block;background:#f3f3f3;aspect-ratio:4/5}.sc-work .ph.ld{aspect-ratio:auto;background:none}.sc-work img{display:block;width:100%;height:auto}" +
 ".sc-work .no{font:600 15px/1 var(--serif);letter-spacing:.12em;color:#a3182a;padding:9px 0 4px}" +
 ".sc-badge{position:absolute;top:8px;left:8px;min-width:34px;height:34px;border-radius:17px;background:#a3182a;color:#fff;font:700 16px/34px var(--sans);text-align:center;padding:0 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-badge small{font-size:10px;font-weight:400;margin-left:3px}" +
-".sc-work.on{outline:3px solid #a3182a;outline-offset:-3px}" +
+".sc-work .sc-sub{font:11px/1.3 var(--sans);color:#777;padding:0 0 8px}.sc-work.on{outline:3px solid #a3182a;outline-offset:-3px}" +
 ".sc-bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--ink);padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px;align-items:center}" +
 ".sc-slots{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.sc-slot{flex:none;min-width:46px;border:1px solid #ccc;text-align:center;padding:4px 2px;font:11px/1.2 var(--sans);color:#999}.sc-slot b{display:block;font:600 14px/1.3 var(--serif);color:#999}.sc-slot.f{border-color:#a3182a;color:#a3182a}.sc-slot.f b{color:#a3182a}" +
 ".sc-btn{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:12px 16px;font:13px/1 var(--sans);letter-spacing:.1em;cursor:pointer}.sc-btn.primary{background:#a3182a;border-color:#a3182a;color:#fff}.sc-btn[disabled]{opacity:.35;cursor:default}.sc-btn.sm{padding:7px 10px;font-size:12px}" +
 ".sc-save{position:fixed;top:8px;right:10px;font-size:11px;color:#777;letter-spacing:.1em;z-index:40;background:rgba(255,255,255,.9);padding:3px 6px}" +
-".sc-view{position:fixed;inset:0;background:#000;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}.sc-view .stage{position:absolute;inset:52px 0 var(--rh,150px) 0;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
-".sc-view img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
+".sc-view{position:fixed;inset:0;background:#000;z-index:100;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}.sc-view .stage{position:absolute;inset:72px 0 var(--rh,150px) 0;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
+".sc-view.max .stage{inset:0}.sc-view.max .sc-rank{display:none!important}.sc-view.max .top,.sc-view.max .nv{display:none}.sc-view img{cursor:zoom-in;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;transition:transform .2s}.sc-view .top{z-index:5;position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font:600 20px/1 var(--serif);letter-spacing:.14em}" +
 ".sc-view .top button,.sc-view .nv{appearance:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer;padding:10px}.sc-view .nv{z-index:5;position:absolute;top:40%;font-size:30px;opacity:.7}.sc-view .nv.l{left:0}.sc-view .nv.r{right:0}" +
 ".sc-rank{z-index:5;position:absolute;left:0;right:0;bottom:0;height:var(--rh,150px);background:#111;padding:10px 8px calc(10px + env(safe-area-inset-bottom));text-align:center}.sc-rank p{font-size:12px;letter-spacing:.1em;color:#ccc;margin-bottom:8px}" +
 ".sc-rank .rr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:640px;margin:0 auto}.sc-rb{appearance:none;border:1px solid #666;background:#000;color:#fff;padding:7px 0;font:600 15px/1.1 var(--sans);cursor:pointer}.sc-rb small{display:block;font:10px/1.4 var(--sans);color:#f6d98f;margin-top:2px}.sc-rb.cur{background:#a3182a;border-color:#a3182a}.sc-rb.cur small{color:#fff}.sc-rb.used{background:#2a1215;border-color:#a3182a;border-style:dashed}.sc-rb.used small{color:#ff9aa6;font-size:10px;white-space:nowrap}.sc-undo{display:block;margin:8px auto 0;background:none;border:1px solid #888;color:#fff;padding:7px 14px;font-size:12px;cursor:pointer}" +
@@ -161,6 +188,9 @@ function judgeMain() {
   }
   function rankOf(no) { return slots().indexOf(no) + 1; }
   function awardName() { return S.data.award || ""; }
+  function allSubmitted() { return S.data.depts.every(function (x) { return x.status === "submitted"; }); }
+  /* 特別賞は、2部門の採点を提出した後に選ぶ */
+  function awardAvail() { return !!awardName() && allSubmitted(); }
   function spLocked() { return !!S.data.awardLocked || !!S.data.specialSubmitted; }
   function spIs(dId, no) { var sp = S.data.special; return !!(sp && sp.dept === dId && sp.no === no); }
   function spDeptName() { var sp = S.data.special, n = ""; if (sp) S.data.depts.forEach(function (x) { if (x.id === sp.dept) n = x.name; }); return n; }
@@ -171,15 +201,16 @@ function judgeMain() {
   }
   function submitSpecial() {
     dialog("特別賞の提出", awardName() + "として " + spDeptName() + " No. " + pad(S.data.special.no) + " を提出します。提出後は変更できません(変更には管理者の修正が必要です)。よろしいですか?", [{ label: "戻る" }, { label: "提出する", primary: true, fn: function () {
-      api("judge.special.submit").then(function (r) { if (r.ok) { S.data.specialSubmitted = true; toast(awardName() + "を提出しました"); render(); } else toast(errText(r), 5000); }).catch(function () { toast("通信に失敗しました。", 4000); }); } }]);
+      toast("提出しています…", 6000); api("judge.special.submit").then(function (r) { if (r.ok) { S.data.specialSubmitted = true; toast(awardName() + "を提出しました"); render(); } else toast(errText(r), 5000); }).catch(function () { toast("通信に失敗しました。", 4000); }); } }]);
   }
   function awardNote(B) { if (!awardName()) return null;
     var sp = S.data.special, box = h("div", { class: "sc-awardbar" }, h("b", { text: "★ " + awardName() }), "(2部門の全作品から1作品)", h("br"));
     if (S.data.specialSubmitted) box.appendChild(h("span", {}, "提出済み: " + spDeptName() + " No. " + pad(sp.no) + "(変更できません。変更が必要な場合は管理者に連絡してください)"));
     else if (S.data.awardLocked) box.appendChild(h("span", {}, "特別賞は確定されたため、変更できません。"));
-    else if (B) box.appendChild(h("span", {}, (sp ? "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + "。" : "まだ選んでいません。") + "選ぶときは、下の「採点する」を押し、写真を拡大して「" + awardName() + "に選ぶ」を押してください。"));
-    else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。決まったら提出してください。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を提出する", onclick: submitSpecial })); }
-    else box.appendChild(h("span", {}, "まだ選んでいません。写真を拡大し、「" + awardName() + "に選ぶ」を押してから、提出してください。"));
+    else if (!allSubmitted()) box.appendChild(h("span", {}, "2部門の採点を提出すると、続けてこの賞を選べます。まずは採点を進めてください。"));
+    else if (S.view === "special") box.appendChild(h("span", {}, "1位〜8位に選んだ作品の中から、1つ選んでください。"));
+    else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を選び直す・提出する →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } })); }
+    else { box.appendChild(h("span", {}, "1位〜8位に選んだ作品(最大16点)の中から、1つ選びます。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } })); }
     return box; }
   function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未着手"); }
 
@@ -194,6 +225,7 @@ function judgeMain() {
     $app.appendChild(h("div", { id: "sc-save", class: "sc-save", text: S.saveMsg }));
     if (S.view === "done") return renderDone();
     if (S.view === "review") return renderReview();
+    if (S.view === "special" && awardAvail()) return renderSpecial();
     renderGrid();
   }
   function renderGrid() {
@@ -223,20 +255,77 @@ function judgeMain() {
     })), h("button", { class: "sc-btn primary", text: locked() ? "結果を見る" : (count() === L ? "確認して提出" : "確認(" + count() + "/" + L + ")"), onclick: function () { S.view = "review"; render(); window.scrollTo(0, 0); } }));
     $app.appendChild(bar);
   }
+  /* 特別賞の選択画面: 本人が1位〜8位に選んだ作品(最大16点)だけが候補 */
+  function renderSpecial() {
+    var an = awardNote(); if (an) $app.appendChild(an);
+    var lk = spLocked(), grid = h("div", { class: "sc-grid", style: "--sc-cols:" + (window.matchMedia("(max-width:640px)").matches ? 2 : 4) });
+    var items = []; S.data.depts.forEach(function (d) { S.slots[d.id].forEach(function (no, i) { if (no) items.push({ d: d, no: no, rank: i + 1 }); }); });
+    items.forEach(function (it) {
+      var d = it.d, no = it.no, i = it.rank - 1;
+      {
+        var id = photoId(S.year, d.id, no), img = h("img", { alt: "No. " + pad(no), loading: "lazy" }), ph = h("span", { class: "ph" }, img), on = spIs(d.id, no);
+        img.addEventListener("load", function () { ph.classList.add("ld"); });
+        if (id) setImg(img, id, 700);
+        grid.appendChild(h("div", { class: "sc-work" + (on ? " on" : ""), onclick: function () { openSpecialViewer(items, items.indexOf(it)); } },
+          ph, on ? h("span", { class: "sc-star", text: "★" + awardName() }) : null,
+          h("span", { class: "sc-badge" }, (i + 1) + "位", h("small", { text: d.points[i] + "点" })),
+          h("div", { class: "no", text: "No. " + pad(no) }), h("div", { class: "sc-sub", text: d.name })));
+      }
+    });
+    $app.appendChild(grid);
+    var sp = S.data.special;
+    $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn", text: "← 戻る", onclick: function () { S.view = "grid"; render(); window.scrollTo(0, 0); } }),
+      lk ? null : h("button", { class: "sc-btn primary", style: "flex:1", disabled: !sp, text: sp ? "★" + awardName() + "を提出する" : "作品を選んでください", onclick: submitSpecial })));
+  }
+  /* 写真をクリック: 1枚表示 ⇔ 画面いっぱいの最大表示(順位パネルを隠す)。スワイプ後のクリックは無視する */
+  function bindMax(ov, img, Z) {
+    var dn = null, mv = false;
+    var stg = ov.querySelector(".stage"); /* ポインターが捕捉されるため、クリックは写真ではなく表示領域(stage)で受ける */
+    stg.addEventListener("pointerdown", function (e) { dn = e.clientX; mv = false; });
+    stg.addEventListener("pointermove", function (e) { if (dn !== null && Math.abs(e.clientX - dn) > 10) mv = true; });
+    stg.addEventListener("click", function () { if (mv || (Z && Z.moved())) { mv = false; return; } var on = ov.classList.toggle("max"); if (!on && Z) Z.reset(); img.style.cursor = on ? "zoom-out" : "zoom-in"; });
+  }
+  /* 特別賞の候補(順位をつけた作品)を拡大して見る。ここに「選ぶ」ボタンを置く */
+  function openSpecialViewer(items, start) {
+    var idx = start, X0 = null, img = h("img", { alt: "" }), cnt = h("span"), box = h("div", { class: "sc-rank" }), ov, Z = null;
+    function show(n) {
+      idx = (n + items.length) % items.length; var it = items[idx];
+      cnt.textContent = (idx + 1) + " / " + items.length + "  ·  " + it.d.name + " No. " + pad(it.no);
+      var id = photoId(S.year, it.d.id, it.no); img.removeAttribute("src"); img.dataset.k = idx; img.dataset.id = id || ""; img.dataset.hid = ""; if (Z) Z.reset();
+      if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.k == idx) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
+      draw();
+    }
+    function draw() {
+      var it = items[idx], on = spIs(it.d.id, it.no); box.innerHTML = "";
+      box.appendChild(h("p", { text: it.d.name + " No. " + pad(it.no) + "(" + it.rank + "位・" + it.d.points[it.rank - 1] + "点)" }));
+      box.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ"),
+        onclick: function () { var pr = setSpecial(it.d.id, on ? 0 : it.no); draw(); pr.then(draw); } }));
+    }
+    function onKey(e) { if (document.querySelector(".sc-ov") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); }
+      else if (e.key === "Escape") { if (ov.classList.contains("max")) { ov.classList.remove("max"); if (Z) Z.reset(); } else close(); e.preventDefault(); } }
+    document.addEventListener("keydown", onKey);
+    function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; render(); }
+    ov = h("div", { class: "sc-view", style: "--rh:150px", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
+      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50 && !(Z && Z.busy())) show(idx + (dx < 0 ? 1 : -1)); } },
+      h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
+      h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(idx - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(idx + 1); } }), box);
+    Z = attachZoom(ov, img); bindMax(ov, img, Z); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(idx);
+  }
   function openViewer(start, browse) {
-    var d = dept(), L = d.points.length, no = start, X0 = null;
+    var d = dept(), L = d.points.length, no = start, X0 = null, Z = null;
     var img = h("img", { alt: "" }), cnt = h("span"), rankBox = h("div", { class: "sc-rank" }), ov;
     function show(n) {
       no = (n - 1 + d.count) % d.count + 1; cnt.textContent = "No. " + pad(no) + "  / " + pad(d.count);
-      var id = photoId(S.year, d.id, no); img.removeAttribute("src"); if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.no == no) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
+      var id = photoId(S.year, d.id, no); img.removeAttribute("src"); img.dataset.id = id || ""; img.dataset.hid = ""; if (Z) Z.reset(); if (id) { setImg(img, id, 800); var hi = new Image(); hi.onload = function () { if (img.dataset.no == no) img.src = hi.src; }; hi.src = "https://lh3.googleusercontent.com/d/" + id + "=w1800"; }
       img.dataset.no = no; drawRank();
     }
     function drawRank() {
       rankBox.innerHTML = "";
       if (browse) { ov && ov.style.setProperty("--rh", "0px"); rankBox.style.display = "none"; return; }
-      ov && ov.style.setProperty("--rh", awardName() ? "310px" : "230px");
-      if (awardName()) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
-        onclick: function () { setSpecial(d.id, on ? 0 : no).then(function () { drawRank(); }); } })); }
+      ov && ov.style.setProperty("--rh", "230px");
+      if (false) { var on = spIs(d.id, no); rankBox.appendChild(h("button", { class: "sc-award" + (on ? " on" : ""), disabled: spLocked(), text: spLocked() ? "★" + awardName() + "は提出済み(または確定済み)のため変更できません" : (on ? "★ " + awardName() + " に選択中(押すと解除)" : "★ " + awardName() + "に選ぶ" + (S.data.special && !on ? "(いまの選択は変更されます)" : "")),
+        onclick: function () { var pr = setSpecial(d.id, on ? 0 : no); drawRank(); /* 押した瞬間に画面を切り替える(サーバーの返事は待たない。失敗したら元に戻す) */ pr.then(function () { drawRank(); }); } })); }
       if (locked()) { rankBox.appendChild(h("p", { text: "提出済みのため、順位は変更できません。" + (rankOf(no) ? "(この作品:" + rankOf(no) + "位)" : "") })); return; }
       var cur = rankOf(no), s = slots();
       rankBox.appendChild(h("p", { text: cur ? "No. " + pad(no) + " は " + cur + "位 です。変更するには別の順位を選んでください。" : "No. " + pad(no) + " に付ける順位を選んでください。" }));
@@ -254,24 +343,24 @@ function judgeMain() {
       var k = e.key;
       if (k === "ArrowRight") { show(no + 1); e.preventDefault(); }
       else if (k === "ArrowLeft") { show(no - 1); e.preventDefault(); }
-      else if (k === "Escape") { close(); e.preventDefault(); }
+      else if (k === "Escape") { if (ov.classList.contains("max")) { ov.classList.remove("max"); if (Z) Z.reset(); } else close(); e.preventDefault(); }
       else if (!browse && !locked() && /^[1-9]$/.test(k) && +k <= L) { /* 数字キー: 順位を付ける(すでに同じ順位ならそのまま。別の写真に付いている順位は確認が出る) */
         if (rankOf(no) !== +k) assign(no, +k, drawRank); e.preventDefault(); }
     }
     document.addEventListener("keydown", onKey);
     function close() { document.removeEventListener("keydown", onKey); ov.remove(); document.body.style.overflow = ""; render(); }
     ov = h("div", { class: "sc-view", onpointerdown: function (e) { if (e.target.closest("button")) return; X0 = e.clientX; }, onpointerup: function (e) {
-      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50) show(no + (dx < 0 ? 1 : -1)); } },
+      if (X0 === null) return; var dx = e.clientX - X0; X0 = null; if (Math.abs(dx) > 50 && !(Z && Z.busy())) show(no + (dx < 0 ? 1 : -1)); } },
       h("div", { class: "top" }, cnt, h("button", { "aria-label": "閉じる", text: "✕", onclick: close })), h("div", { class: "stage" }, img),
       h("button", { class: "nv l", "aria-label": "前へ", text: "‹", onclick: function () { show(no - 1); } }), h("button", { class: "nv r", "aria-label": "次へ", text: "›", onclick: function () { show(no + 1); } }), rankBox);
-    document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
+    Z = attachZoom(ov, img); bindMax(ov, img, Z); document.body.appendChild(ov); document.body.style.overflow = "hidden"; show(no);
   }
   function renderReview() {
     var d = dept(), L = d.points.length, s = slots(), an = awardNote(); if (an) $app.appendChild(an);
     $app.appendChild(h("div", { class: "sc-guide" }, locked() ? "提出済みの内容です。" : "順位の入れ替えは ↑↓ で行います。内容を確認し、よろしければ「提出する」を押してください。"));
     var list = h("div", { class: "sc-list" });
     s.forEach(function (no, i) {
-      var img = h("img", { alt: "" }); if (no) setImg(img, photoId(S.year, d.id, no), 300);
+      var img = h("img", { alt: "", style: "cursor:zoom-in", onclick: function () { var its = []; s.forEach(function (n2, k) { if (n2) its.push({ label: (k + 1) + "位  No. " + pad(n2), id: photoId(S.year, d.id, n2), no: n2 }); }); openPlain(its, its.map(function (x) { return x.no; }).indexOf(no)); } }); if (no) setImg(img, photoId(S.year, d.id, no), 300);
       list.appendChild(h("div", { class: "sc-li" }, h("div", { class: "rk" }, (i + 1) + "位", h("small", { text: d.points[i] + "点" })),
         no ? img : h("div", { style: "width:56px" }), h("div", { class: "nm", text: no ? "No. " + pad(no) : "未選択" }),
         locked() ? null : h("div", { class: "ct" }, no ? [
@@ -300,7 +389,8 @@ function judgeMain() {
   function renderDone() {
     var d = dept(), other = S.data.depts.filter(function (x) { return x.id !== d.id && x.status !== "submitted"; })[0];
     $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: "提出が完了しました" }), h("p", { text: d.name + "部門の採点を受け付けました。ありがとうございました。" }),
-      other ? h("p", { style: "margin-top:12px;color:#a3182a", text: "「" + other.name + "」部門は、まだ提出されていません。" }) : h("p", { style: "margin-top:12px", text: "すべての部門の提出が完了しました。" }),
+      other ? h("p", { style: "margin-top:12px;color:#a3182a", text: "「" + other.name + "」部門は、まだ提出されていません。" }) : h("p", { style: "margin-top:12px", text: "すべての部門の提出が完了しました。" + (awardAvail() && !spLocked() ? "続けて、" + awardName() + "を選んでください。" : "") }),
+      (!other && awardAvail() && !spLocked()) ? h("button", { class: "sc-btn primary", style: "margin-top:16px", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } }) : null,
       h("div", { class: "sc-row", style: "justify-content:center;margin-top:24px" },
         h("button", { class: "sc-btn", text: "提出内容を見る", onclick: function () { S.view = "review"; render(); } }),
         other ? h("button", { class: "sc-btn primary", text: other.name + "へ進む", onclick: function () { S.cur = S.data.depts.indexOf(other); S.view = "grid"; render(); window.scrollTo(0, 0); } }) : null)));
@@ -379,7 +469,7 @@ function adminMain() {
     var o = S.o, box = h("div", { class: "sc-sp" }, h("h2", { text: "表彰対象(優勝・2位・特別賞)" }));
     var tb = h("table", { class: "sc-t" }, h("tr", {}, ["区分", "作品", "備考"].map(function (t) { return h("th", { text: t }); })));
     function row(label, dId, no, note) {
-      var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3" }); var id = no ? photoId(S.year, dId, no) : null; if (id) setImg(img, id, 120);
+      var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3;cursor:zoom-in", onclick: function () { openPlain([{ label: deptName(dId) + " No. " + pad(no), id: photoId(S.year, dId, no) }], 0); } }); var id = no ? photoId(S.year, dId, no) : null; if (id) setImg(img, id, 120);
       tb.appendChild(h("tr", {}, h("td", { class: "l", text: label }), h("td", { class: "l" }, no ? [img, deptName(dId) + " No. " + pad(no)] : "—"), h("td", { text: note || "" })));
     }
     o.depts.forEach(function (d) {
@@ -409,7 +499,7 @@ function adminMain() {
       var tb = h("table", { class: "sc-t" }, h("tr", {}, h("th", { text: "順位" }), h("th", { text: "作品" }), aj.map(function (j) { return h("th", { text: j.name }); }), h("th", { text: "合計" }), h("th", { text: "備考" }), awj.length ? h("th", { text: "特別賞に選ぶ" }) : null));
       var rows = c.rows.slice(); if (S.showAll) for (var n = 1; n <= d.count; n++) if (!rows.some(function (r) { return r.no === n; })) rows.push({ no: n, total: 0, per: {}, rank: "-", tie: false });
       rows.forEach(function (r) {
-        var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3" }); var id = photoId(S.year, d.id, r.no); if (id) setImg(img, id, 120);
+        var img = h("img", { style: "width:36px;height:45px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#f3f3f3;cursor:zoom-in", onclick: function () { openPlain(rows.map(function (x) { return { label: d.name + " No. " + pad(x.no), id: photoId(S.year, d.id, x.no) }; }), rows.indexOf(r)); } }); var id = photoId(S.year, d.id, r.no); if (id) setImg(img, id, 120);
         tb.appendChild(h("tr", { class: (r.tie ? "tie " : "") + (typeof r.rank === "number" && r.rank <= 3 ? "top3" : "") }, h("td", { text: r.rank }), h("td", {}, img, "No. " + pad(r.no)),
           aj.map(function (j) { return h("td", { text: r.per[j.id] || "" }); }), h("td", { text: r.total, style: "font-weight:700" }), h("td", { text: r.tie ? "同点" : (typeof r.rank === "number" && r.rank <= 3 ? "上位3" : "") }),
           awj.length ? h("td", {}, awj.map(function (j) { var sp = S.o.specials.filter(function (x) { return x.judge === j.id; })[0], on = !!(sp && sp.dept === d.id && sp.no === r.no);
