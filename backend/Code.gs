@@ -139,6 +139,8 @@ function isDone_(year, deptId) {
 function checkNotify_(year, deptId) {
   var notified = read_('notified'), has = function (k) { return notified.some(function (n) { return n.key === k; }); };
   var email = cfgGet_('adminEmail'), msgs = [];
+  /* メール送信が「停止中」または通知先が空のときは、何も送らず、通知済みにも記録しない(送信を有効にした後の提出から通知する) */
+  if (cfgGet_('mailEnabled') !== 'TRUE' || !email) { log_('system', '通知停止中', year + '|' + deptId); return; }
   var depts = deptsOf_(year), dn = '';
   depts.forEach(function (d) { if (d.id === deptId) dn = d.name; });
   var k = year + '|' + deptId;
@@ -282,7 +284,7 @@ function adminOverview_(year) {
     finals[f.dept] = { ranking: parsePicks_(f.ranking), specials: sp, updated: str_(f.updated) };
   });
   return { ok: true, year: year, currentYear: cfgGet_('currentYear'), years: Object.keys(years).sort(),
-    specialLocked: specialLocked_(year), adminEmail: cfgGet_('adminEmail'), baseUrl: cfgGet_('baseUrl') || DEFAULT_BASE_URL,
+    specialLocked: specialLocked_(year), adminEmail: cfgGet_('adminEmail'), mailEnabled: cfgGet_('mailEnabled') === 'TRUE', baseUrl: cfgGet_('baseUrl') || DEFAULT_BASE_URL,
     depts: deptsOf_(year).map(function (d) { return { id: d.id, name: d.name, count: parseInt(d.count, 10), points: pointsOf_(d) }; }),
     judges: read_('judges').filter(function (j) { return str_(j.year) === year; }).map(function (j) { return { id: j.id, name: j.name, token: j.token, active: bool_(j.active), order: parseInt(j.order, 10) || 0, award: str_(j.award) }; }),
     specials: read_('specials').filter(function (x) { return str_(x.year) === year && parseInt(x.no, 10) > 0; }).map(function (x) { return { judge: x.judge, dept: x.dept, no: parseInt(x.no, 10), updated: str_(x.updated), status: str_(x.status) === 'submitted' ? 'submitted' : 'draft', submitted: str_(x.submitted) }; }),
@@ -404,8 +406,16 @@ function adminYearCreate_(req) {
   write_('depts', ds); write_('judges', js); cfgSet_('currentYear', year); writeUrlSheet_(); log_('管理者', '年度作成', year + '(コピー元' + from + ')');
   return { ok: true };
 }
+/* 通知先は2件まで(カンマ区切りで保存)。不正なアドレスは保存しない */
+function parseEmails_(v) {
+  var a = str_(v).split(/[,\s;、]+/).filter(function (x) { return x; });
+  if (a.length > 2) return null;
+  for (var i = 0; i < a.length; i++) if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a[i])) return null;
+  return a;
+}
 function adminConfigSave_(req) {
-  if (req.adminEmail !== undefined) cfgSet_('adminEmail', str_(req.adminEmail).trim());
+  if (req.adminEmail !== undefined) { var em = parseEmails_(req.adminEmail); if (!em) return { ok: false, error: 'bad_email' }; cfgSet_('adminEmail', em.join(',')); }
+  if (req.mailEnabled !== undefined) cfgSet_('mailEnabled', req.mailEnabled ? 'TRUE' : 'FALSE');
   if (req.baseUrl !== undefined) cfgSet_('baseUrl', str_(req.baseUrl).trim());
   if (req.currentYear !== undefined) cfgSet_('currentYear', str_(req.currentYear));
   writeUrlSheet_(); log_('管理者', '設定変更', ''); return { ok: true };
