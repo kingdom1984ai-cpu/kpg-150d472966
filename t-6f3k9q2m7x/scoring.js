@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223q";
+var BUILD = "20261224a";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -212,7 +212,7 @@ function judgeMain() {
     else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を選び直す・提出する →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } })); }
     else { box.appendChild(h("span", {}, "1位〜8位に選んだ作品(最大16点)の中から、1つ選びます。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } })); }
     return box; }
-  function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未着手"); }
+  function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未採点"); }
 
   function render() {
     $app.innerHTML = "";
@@ -438,7 +438,7 @@ function adminMain() {
         var s = scoreOf(j.id, d.id), n = s ? s.picks.filter(Boolean).length : 0, c;
         if (s && s.status === "submitted") c = [h("span", { class: "sc-chip ok", text: "提出済み" }), h("div", { class: "sc-note", text: s.submitted }),
           h("button", { class: "sc-btn sm", text: "再提出を許可", onclick: function () { dialog("再提出の許可", j.name + "さんの「" + d.name + "」を再提出できる状態に戻します。よろしいですか?", [{ label: "やめる" }, { label: "許可する", primary: true, fn: function () { act("admin.reopen", { judge: j.id, dept: d.id }, "再提出を許可しました"); } }]); } })];
-        else c = [h("span", { class: "sc-chip" + (n ? " dr" : ""), text: n ? "一時保存 " + n + "/" + d.points.length : "未着手" })];
+        else c = [h("span", { class: "sc-chip" + (n ? " dr" : ""), text: n ? "一時保存 " + n + "/" + d.points.length : "未採点" })];
         c.push(h("div", {}, h("button", { class: "sc-btn sm", style: "margin-top:4px", text: "修正", onclick: function () { editDialog(j, d, s); } })));
         return h("td", {}, c);
       })));
