@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261223q";
+var BUILD = "20261224d";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -29,7 +29,7 @@ function api(action, body) {
     body: JSON.stringify(Object.assign({ action: action, token: TOKEN }, body || {})) })
     .then(function (r) { return r.json(); });
 }
-var ERR = { unauthorized: "このURLは無効です。管理者にご確認ください。", already_submitted: "すでに提出済みです。", duplicate: "同じ作品が重複しています。", need_8: "8作品を選んでください。",
+var ERR = { bad_email: "メールアドレスの形式が正しくありません(通知先は2件までです)。", unauthorized: "このURLは無効です。管理者にご確認ください。", already_submitted: "すでに提出済みです。", duplicate: "同じ作品が重複しています。", need_8: "8作品を選んでください。",
   out_of_range: "作品番号が正しくありません。", too_many: "選べる作品数を超えています。", not_found: "対象が見つかりません。", has_scores: "採点済みの審査員は削除できません(無効化してください)。",
   name_required: "氏名を入力してください。", exists: "その年度はすでにあります。", bad_year: "年度は4桁の数字で入力してください。", not_submitted: "提出済みではありません。", no_award: "この審査員には特別賞の選択がありません。", locked: "特別賞は確定されたため、変更できません。", no_selection: "先に特別賞の作品を選んでください。" };
 function errText(r) { return (r && ERR[r.error]) || (r && /^need_/.test(r.error || "") ? "すべての順位を選んでください。" : "通信に失敗しました。もう一度お試しください。"); }
@@ -97,7 +97,7 @@ css.textContent =
 ".sc-work{position:relative;cursor:pointer;background:#fff}.sc-work .ph{display:block;background:#f3f3f3;aspect-ratio:4/5}.sc-work .ph.ld{aspect-ratio:auto;background:none}.sc-work img{display:block;width:100%;height:auto}" +
 ".sc-work .no{font:600 15px/1 var(--serif);letter-spacing:.12em;color:#a3182a;padding:9px 0 4px}" +
 ".sc-badge{position:absolute;top:8px;left:8px;min-width:34px;height:34px;border-radius:17px;background:#a3182a;color:#fff;font:700 16px/34px var(--sans);text-align:center;padding:0 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-badge small{font-size:10px;font-weight:400;margin-left:3px}" +
-".sc-work .sc-sub{font:11px/1.3 var(--sans);color:#777;padding:0 0 8px}.sc-work.on{outline:3px solid #a3182a;outline-offset:-3px}" +
+".sc-start{max-width:760px;margin:14px auto 4px;padding:16px 14px;background:#fbeff1;border:2px solid #a3182a;text-align:center}.sc-start p{margin:0 0 12px;font:13px/1.6 var(--sans);color:#333}.sc-btn.big{width:100%;font-size:18px;font-weight:700;padding:17px 12px;letter-spacing:.12em;box-shadow:0 2px 10px rgba(163,24,42,.35)}.sc-bar .sc-btn.big{box-shadow:none}.sc-work .sc-sub{font:11px/1.3 var(--sans);color:#777;padding:0 0 8px}.sc-work.on{outline:3px solid #a3182a;outline-offset:-3px}" +
 ".sc-bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--ink);padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px;align-items:center}" +
 ".sc-slots{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.sc-slot{flex:none;min-width:46px;border:1px solid #ccc;text-align:center;padding:4px 2px;font:11px/1.2 var(--sans);color:#999}.sc-slot b{display:block;font:600 14px/1.3 var(--serif);color:#999}.sc-slot.f{border-color:#a3182a;color:#a3182a}.sc-slot.f b{color:#a3182a}" +
 ".sc-btn{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:12px 16px;font:13px/1 var(--sans);letter-spacing:.1em;cursor:pointer}.sc-btn.primary{background:#a3182a;border-color:#a3182a;color:#fff}.sc-btn[disabled]{opacity:.35;cursor:default}.sc-btn.sm{padding:7px 10px;font-size:12px}" +
@@ -212,7 +212,7 @@ function judgeMain() {
     else if (sp) { box.appendChild(h("span", {}, "選択中(未提出): " + spDeptName() + " No. " + pad(sp.no) + " 。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award on", text: awardName() + "を選び直す・提出する →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } })); }
     else { box.appendChild(h("span", {}, "1位〜8位に選んだ作品(最大16点)の中から、1つ選びます。")); box.appendChild(h("br")); box.appendChild(h("button", { class: "sc-award", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } })); }
     return box; }
-  function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未着手"); }
+  function statusChip(d) { return d.status === "submitted" ? "提出済み" : (S.slots[d.id].some(Boolean) ? S.slots[d.id].filter(Boolean).length + "/" + d.points.length + " 選択中" : "未採点"); }
 
   function render() {
     $app.innerHTML = "";
@@ -231,7 +231,10 @@ function judgeMain() {
   function renderGrid() {
     var d = dept(), L = d.points.length, B = S.mode === "browse";
     var an = awardNote(B); if (an) $app.appendChild(an);
-    $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、下の「採点する」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
+    var startLabel = locked() ? "提出内容を見る →" : (S.data.depts.some(function (x) { return S.slots[x.id].some(Boolean); }) ? "採点を続ける →" : "採点をはじめる →");
+    function startScoring() { S.mode = "score"; render(); window.scrollTo(0, 0); }
+    if (B) $app.appendChild(h("div", { class: "sc-start" }, h("p", { text: "まず写真をご覧ください。順位をつけるときは、次のボタンを押します。" }), h("button", { class: "sc-btn primary big", text: startLabel, onclick: startScoring })));
+    $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、「採点をはじめる」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
       "写真をタップして拡大し、順位(1位〜" + L + "位)を選んでください。選んだ内容は自動で保存されます。"));
     var mob = window.matchMedia("(max-width:640px)").matches, maxc = mob ? 3 : 6;
     if (!S.cols) { var sv = 0; try { sv = +localStorage.getItem("kpg-cols" + (mob ? "-m" : "")); } catch (e) {} S.cols = sv >= 1 && sv <= maxc ? sv : (mob ? 2 : 4); }
@@ -249,7 +252,7 @@ function judgeMain() {
         ph, !B && spIs(d.id, no) ? h("span", { class: "sc-star", text: "★" + awardName() }) : null, !B && r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
     })(no);
     $app.appendChild(grid);
-    if (B) { $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn primary", style: "flex:1", text: locked() ? "提出内容を見る →" : (S.data.depts.some(function (x) { return S.slots[x.id].some(Boolean); }) ? "採点を続ける →" : "採点する →"), onclick: function () { S.mode = "score"; render(); window.scrollTo(0, 0); } }))); return; }
+    if (B) { $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn primary big", style: "flex:1", text: startLabel, onclick: startScoring }))); return; }
     var s = slots(), bar = h("div", { class: "sc-bar" }, h("div", { class: "sc-slots" }, s.map(function (no, i) {
       return h("div", { class: "sc-slot" + (no ? " f" : "") }, h("b", { text: no ? pad(no) : "—" }), (i + 1) + "位");
     })), h("button", { class: "sc-btn primary", text: locked() ? "結果を見る" : (count() === L ? "確認して提出" : "確認(" + count() + "/" + L + ")"), onclick: function () { S.view = "review"; render(); window.scrollTo(0, 0); } }));
@@ -380,15 +383,20 @@ function judgeMain() {
     dialog("提出の確認", d.name + "部門の採点を提出します。提出後は変更できません(変更には管理者の許可が必要です)。よろしいですか?", [
       { label: "戻る" }, { label: "提出する", primary: true, fn: function () {
         clearTimeout(S.saveT);
+        /* 押した瞬間に完了画面へ切り替える(サーバーの記録は裏で行い、結果が来るまで「記録しています」と表示する。失敗したら確認画面に戻す) */
+        var prev = d.status; d.status = "submitted"; S.sending = true; S.view = "done"; render(); window.scrollTo(0, 0);
+        function fail(msg) { S.sending = false; d.status = prev; S.view = "review"; render(); toast(msg, 6000); }
         api("judge.submit", { dept: d.id, picks: slots().slice() }).then(function (r) {
-          if (r.ok) { d.status = "submitted"; try { localStorage.removeItem(lsKey(d.id)); } catch (e) {} S.view = "done"; render(); window.scrollTo(0, 0); }
-          else { toast(errText(r), 5000); if (r.error === "already_submitted") { d.status = "submitted"; render(); } }
-        }).catch(function () { toast("通信に失敗しました。もう一度お試しください。", 5000); });
+          if (r.ok) { try { localStorage.removeItem(lsKey(d.id)); } catch (e) {} S.sending = false; render(); }
+          else if (r.error === "already_submitted") { S.sending = false; render(); }
+          else fail(errText(r));
+        }).catch(function () { fail("通信に失敗しました。提出は完了していません。もう一度、提出してください。"); });
       } }]);
   }
   function renderDone() {
     var d = dept(), other = S.data.depts.filter(function (x) { return x.id !== d.id && x.status !== "submitted"; })[0];
-    $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: "提出が完了しました" }), h("p", { text: d.name + "部門の採点を受け付けました。ありがとうございました。" }),
+    if (S.sending) { $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: "提出しています…" }), h("p", { text: d.name + "部門の採点を記録しています。そのままお待ちください(画面を閉じないでください)。" }))); return; }
+    $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: S.sending ? "提出しています…" : "提出が完了しました" }), h("p", { text: S.sending ? d.name + "部門の採点を記録しています。そのままお待ちください(画面を閉じないでください)。" : d.name + "部門の採点を受け付けました。ありがとうございました。" }),
       other ? h("p", { style: "margin-top:12px;color:#a3182a", text: "「" + other.name + "」部門は、まだ提出されていません。" }) : h("p", { style: "margin-top:12px", text: "すべての部門の提出が完了しました。" + (awardAvail() && !spLocked() ? "続けて、" + awardName() + "を選んでください。" : "") }),
       (!other && awardAvail() && !spLocked()) ? h("button", { class: "sc-btn primary", style: "margin-top:16px", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } }) : null,
       h("div", { class: "sc-row", style: "justify-content:center;margin-top:24px" },
@@ -438,13 +446,13 @@ function adminMain() {
         var s = scoreOf(j.id, d.id), n = s ? s.picks.filter(Boolean).length : 0, c;
         if (s && s.status === "submitted") c = [h("span", { class: "sc-chip ok", text: "提出済み" }), h("div", { class: "sc-note", text: s.submitted }),
           h("button", { class: "sc-btn sm", text: "再提出を許可", onclick: function () { dialog("再提出の許可", j.name + "さんの「" + d.name + "」を再提出できる状態に戻します。よろしいですか?", [{ label: "やめる" }, { label: "許可する", primary: true, fn: function () { act("admin.reopen", { judge: j.id, dept: d.id }, "再提出を許可しました"); } }]); } })];
-        else c = [h("span", { class: "sc-chip" + (n ? " dr" : ""), text: n ? "一時保存 " + n + "/" + d.points.length : "未着手" })];
+        else c = [h("span", { class: "sc-chip" + (n ? " dr" : ""), text: n ? "一時保存 " + n + "/" + d.points.length : "未採点" })];
         c.push(h("div", {}, h("button", { class: "sc-btn sm", style: "margin-top:4px", text: "修正", onclick: function () { editDialog(j, d, s); } })));
         return h("td", {}, c);
       })));
     });
     w.appendChild(tb);
-    w.appendChild(h("p", { class: "sc-note", text: "全審査員が部門を提出すると、設定したメールアドレスに通知が届きます。" + (o.adminEmail ? "(通知先: " + o.adminEmail + ")" : "(通知先が未設定です。「設定」で登録してください)") }));
+    w.appendChild(h("p", { class: "sc-note", text: "全審査員が部門を提出すると、設定したメールアドレスに通知が届きます。" + (o.mailEnabled && o.adminEmail ? "(通知先: " + o.adminEmail.replace(",", "、") + ")" : "(メール送信は停止中です)") }));
   }
   function editDialog(j, d, s) {
     var L = d.points.length, inputs = [], cur = s ? s.picks : [], box = h("div", {}, h("p", { class: "sc-note", text: "順位ごとの作品番号を入力します(空欄は未選択)。修正内容は履歴に残ります。" }));
@@ -576,10 +584,16 @@ function adminMain() {
     w.appendChild(tb);
   }
   function tConf(w) {
-    var o = S.o, em = h("input", { class: "sc-in", value: o.adminEmail || "", placeholder: "通知先メールアドレス" }), bu = h("input", { class: "sc-in", value: o.baseUrl || "" });
+    var o = S.o, ems = (o.adminEmail || "").split(",").filter(Boolean), em1 = h("input", { class: "sc-in", value: ems[0] || "", placeholder: "通知先メールアドレス1" }), em2 = h("input", { class: "sc-in", value: ems[1] || "", placeholder: "通知先メールアドレス2(任意)" }), bu = h("input", { class: "sc-in", value: o.baseUrl || "" });
+    var mon = h("input", { type: "checkbox", checked: !!o.mailEnabled }), mailTxt = h("span", { text: " メールを送信する(オフの間は、通知メールは一切送られません)" });
     w.appendChild(h("h2", { text: "通知・URL" }));
-    w.appendChild(h("div", {}, h("label", { class: "sc-note", text: "採点完了の通知先メールアドレス" }), em, h("label", { class: "sc-note", text: "ギャラリーのURL(専用URLの前半部分)" }), bu,
-      h("div", { class: "sc-row end" }, h("button", { class: "sc-btn primary", text: "保存", onclick: function () { act("admin.config.save", { adminEmail: em.value, baseUrl: bu.value }, "保存しました"); } }))));
+    w.appendChild(h("div", {}, h("label", { class: "sc-note", text: "採点完了の通知先メールアドレス(2件まで)" }), em1, em2,
+      h("label", { class: "sc-note", style: "display:block;margin:10px 0" }, mon, mailTxt),
+      h("p", { class: "sc-note", text: "現在の状態: " + (o.mailEnabled ? "メール送信オン" : "メール送信オフ(停止中)") }),
+      h("label", { class: "sc-note", text: "ギャラリーのURL(専用URLの前半部分)" }), bu,
+      h("div", { class: "sc-row end" }, h("button", { class: "sc-btn primary", text: "保存", onclick: function () {
+        var list = [em1.value.trim(), em2.value.trim()].filter(Boolean).join(",");
+        act("admin.config.save", { adminEmail: list, mailEnabled: mon.checked, baseUrl: bu.value }, "保存しました"); } }))));
     w.appendChild(h("h2", { text: "部門の設定(作品数・配点)" }));
     o.depts.forEach(function (d) {
       var nm = h("input", { class: "sc-in", value: d.name }), ct = h("input", { class: "sc-in s", type: "number", value: d.count }), pt = h("input", { class: "sc-in", value: d.points.join(",") });
