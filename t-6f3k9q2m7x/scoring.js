@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261224c";
+var BUILD = "20261224d";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -29,7 +29,7 @@ function api(action, body) {
     body: JSON.stringify(Object.assign({ action: action, token: TOKEN }, body || {})) })
     .then(function (r) { return r.json(); });
 }
-var ERR = { unauthorized: "このURLは無効です。管理者にご確認ください。", already_submitted: "すでに提出済みです。", duplicate: "同じ作品が重複しています。", need_8: "8作品を選んでください。",
+var ERR = { bad_email: "メールアドレスの形式が正しくありません(通知先は2件までです)。", unauthorized: "このURLは無効です。管理者にご確認ください。", already_submitted: "すでに提出済みです。", duplicate: "同じ作品が重複しています。", need_8: "8作品を選んでください。",
   out_of_range: "作品番号が正しくありません。", too_many: "選べる作品数を超えています。", not_found: "対象が見つかりません。", has_scores: "採点済みの審査員は削除できません(無効化してください)。",
   name_required: "氏名を入力してください。", exists: "その年度はすでにあります。", bad_year: "年度は4桁の数字で入力してください。", not_submitted: "提出済みではありません。", no_award: "この審査員には特別賞の選択がありません。", locked: "特別賞は確定されたため、変更できません。", no_selection: "先に特別賞の作品を選んでください。" };
 function errText(r) { return (r && ERR[r.error]) || (r && /^need_/.test(r.error || "") ? "すべての順位を選んでください。" : "通信に失敗しました。もう一度お試しください。"); }
@@ -452,7 +452,7 @@ function adminMain() {
       })));
     });
     w.appendChild(tb);
-    w.appendChild(h("p", { class: "sc-note", text: "全審査員が部門を提出すると、設定したメールアドレスに通知が届きます。" + (o.adminEmail ? "(通知先: " + o.adminEmail + ")" : "(通知先が未設定です。「設定」で登録してください)") }));
+    w.appendChild(h("p", { class: "sc-note", text: "全審査員が部門を提出すると、設定したメールアドレスに通知が届きます。" + (o.mailEnabled && o.adminEmail ? "(通知先: " + o.adminEmail.replace(",", "、") + ")" : "(メール送信は停止中です)") }));
   }
   function editDialog(j, d, s) {
     var L = d.points.length, inputs = [], cur = s ? s.picks : [], box = h("div", {}, h("p", { class: "sc-note", text: "順位ごとの作品番号を入力します(空欄は未選択)。修正内容は履歴に残ります。" }));
@@ -584,10 +584,16 @@ function adminMain() {
     w.appendChild(tb);
   }
   function tConf(w) {
-    var o = S.o, em = h("input", { class: "sc-in", value: o.adminEmail || "", placeholder: "通知先メールアドレス" }), bu = h("input", { class: "sc-in", value: o.baseUrl || "" });
+    var o = S.o, ems = (o.adminEmail || "").split(",").filter(Boolean), em1 = h("input", { class: "sc-in", value: ems[0] || "", placeholder: "通知先メールアドレス1" }), em2 = h("input", { class: "sc-in", value: ems[1] || "", placeholder: "通知先メールアドレス2(任意)" }), bu = h("input", { class: "sc-in", value: o.baseUrl || "" });
+    var mon = h("input", { type: "checkbox", checked: !!o.mailEnabled }), mailTxt = h("span", { text: " メールを送信する(オフの間は、通知メールは一切送られません)" });
     w.appendChild(h("h2", { text: "通知・URL" }));
-    w.appendChild(h("div", {}, h("label", { class: "sc-note", text: "採点完了の通知先メールアドレス" }), em, h("label", { class: "sc-note", text: "ギャラリーのURL(専用URLの前半部分)" }), bu,
-      h("div", { class: "sc-row end" }, h("button", { class: "sc-btn primary", text: "保存", onclick: function () { act("admin.config.save", { adminEmail: em.value, baseUrl: bu.value }, "保存しました"); } }))));
+    w.appendChild(h("div", {}, h("label", { class: "sc-note", text: "採点完了の通知先メールアドレス(2件まで)" }), em1, em2,
+      h("label", { class: "sc-note", style: "display:block;margin:10px 0" }, mon, mailTxt),
+      h("p", { class: "sc-note", text: "現在の状態: " + (o.mailEnabled ? "メール送信オン" : "メール送信オフ(停止中)") }),
+      h("label", { class: "sc-note", text: "ギャラリーのURL(専用URLの前半部分)" }), bu,
+      h("div", { class: "sc-row end" }, h("button", { class: "sc-btn primary", text: "保存", onclick: function () {
+        var list = [em1.value.trim(), em2.value.trim()].filter(Boolean).join(",");
+        act("admin.config.save", { adminEmail: list, mailEnabled: mon.checked, baseUrl: bu.value }, "保存しました"); } }))));
     w.appendChild(h("h2", { text: "部門の設定(作品数・配点)" }));
     o.depts.forEach(function (d) {
       var nm = h("input", { class: "sc-in", value: d.name }), ct = h("input", { class: "sc-in s", type: "number", value: d.count }), pt = h("input", { class: "sc-in", value: d.points.join(",") });
