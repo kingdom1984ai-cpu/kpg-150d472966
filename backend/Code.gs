@@ -62,9 +62,11 @@ function cfgSet_(key, val) {
   write_('config', rows);
 }
 function log_(actor, action, detail) {
-  var rows = read_('log'); rows.push({ time: now_(), actor: actor, action: action, detail: typeof detail === 'string' ? detail : JSON.stringify(detail) });
-  if (rows.length > 3000) rows = rows.slice(rows.length - 3000);
-  write_('log', rows);
+  /* 履歴は1行だけ追記する(以前は全行を読み書きしていて、提出などの待ち時間が長かった) */
+  var s = sheetOf_('log', true), d = typeof detail === 'string' ? detail : JSON.stringify(detail), last = s.getLastRow();
+  if (last < 1) { write_('log', []); last = 1; }
+  var r = s.getRange(last + 1, 1, 1, 4); r.setNumberFormat('@'); r.setValues([[now_(), actor, action, d]]);
+  if (last > 3200) s.deleteRows(2, last - 3000);
 }
 
 /* ---------- 初期設定(初回に1回だけ実行) ---------- */

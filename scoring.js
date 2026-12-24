@@ -3,7 +3,7 @@
  * 採点データはすべて Apps Script(非公開スプレッドシート)に保存され、このファイルには何も含まれない。 */
 (function () {
 "use strict";
-var BUILD = "20261224a";
+var BUILD = "20261224c";
 var CFG = window.SCORING_CONFIG || {}, G = window.GALLERY_DATA;
 var M = location.hash.match(/^#\/(judge|admin)\/([A-Za-z0-9]+)/);
 if (!M) return;
@@ -97,7 +97,7 @@ css.textContent =
 ".sc-work{position:relative;cursor:pointer;background:#fff}.sc-work .ph{display:block;background:#f3f3f3;aspect-ratio:4/5}.sc-work .ph.ld{aspect-ratio:auto;background:none}.sc-work img{display:block;width:100%;height:auto}" +
 ".sc-work .no{font:600 15px/1 var(--serif);letter-spacing:.12em;color:#a3182a;padding:9px 0 4px}" +
 ".sc-badge{position:absolute;top:8px;left:8px;min-width:34px;height:34px;border-radius:17px;background:#a3182a;color:#fff;font:700 16px/34px var(--sans);text-align:center;padding:0 8px;box-shadow:0 1px 6px rgba(0,0,0,.4)}.sc-badge small{font-size:10px;font-weight:400;margin-left:3px}" +
-".sc-work .sc-sub{font:11px/1.3 var(--sans);color:#777;padding:0 0 8px}.sc-work.on{outline:3px solid #a3182a;outline-offset:-3px}" +
+".sc-start{max-width:760px;margin:14px auto 4px;padding:16px 14px;background:#fbeff1;border:2px solid #a3182a;text-align:center}.sc-start p{margin:0 0 12px;font:13px/1.6 var(--sans);color:#333}.sc-btn.big{width:100%;font-size:18px;font-weight:700;padding:17px 12px;letter-spacing:.12em;box-shadow:0 2px 10px rgba(163,24,42,.35)}.sc-bar .sc-btn.big{box-shadow:none}.sc-work .sc-sub{font:11px/1.3 var(--sans);color:#777;padding:0 0 8px}.sc-work.on{outline:3px solid #a3182a;outline-offset:-3px}" +
 ".sc-bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--ink);padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px;align-items:center}" +
 ".sc-slots{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.sc-slot{flex:none;min-width:46px;border:1px solid #ccc;text-align:center;padding:4px 2px;font:11px/1.2 var(--sans);color:#999}.sc-slot b{display:block;font:600 14px/1.3 var(--serif);color:#999}.sc-slot.f{border-color:#a3182a;color:#a3182a}.sc-slot.f b{color:#a3182a}" +
 ".sc-btn{appearance:none;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:12px 16px;font:13px/1 var(--sans);letter-spacing:.1em;cursor:pointer}.sc-btn.primary{background:#a3182a;border-color:#a3182a;color:#fff}.sc-btn[disabled]{opacity:.35;cursor:default}.sc-btn.sm{padding:7px 10px;font-size:12px}" +
@@ -231,7 +231,10 @@ function judgeMain() {
   function renderGrid() {
     var d = dept(), L = d.points.length, B = S.mode === "browse";
     var an = awardNote(B); if (an) $app.appendChild(an);
-    $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、下の「採点する」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
+    var startLabel = locked() ? "提出内容を見る →" : (S.data.depts.some(function (x) { return S.slots[x.id].some(Boolean); }) ? "採点を続ける →" : "採点をはじめる →");
+    function startScoring() { S.mode = "score"; render(); window.scrollTo(0, 0); }
+    if (B) $app.appendChild(h("div", { class: "sc-start" }, h("p", { text: "まず写真をご覧ください。順位をつけるときは、次のボタンを押します。" }), h("button", { class: "sc-btn primary big", text: startLabel, onclick: startScoring })));
+    $app.appendChild(h("div", { class: "sc-guide" }, B ? "写真を見る画面です(通常のギャラリーと同じ見え方です)。採点するときは、「採点をはじめる」を押してください。" : locked() ? "この部門は提出済みです。選んだ順位は次のとおりです(変更できません)。" :
       "写真をタップして拡大し、順位(1位〜" + L + "位)を選んでください。選んだ内容は自動で保存されます。"));
     var mob = window.matchMedia("(max-width:640px)").matches, maxc = mob ? 3 : 6;
     if (!S.cols) { var sv = 0; try { sv = +localStorage.getItem("kpg-cols" + (mob ? "-m" : "")); } catch (e) {} S.cols = sv >= 1 && sv <= maxc ? sv : (mob ? 2 : 4); }
@@ -249,7 +252,7 @@ function judgeMain() {
         ph, !B && spIs(d.id, no) ? h("span", { class: "sc-star", text: "★" + awardName() }) : null, !B && r ? h("span", { class: "sc-badge" }, r + "位", h("small", { text: d.points[r - 1] + "点" })) : null, h("div", { class: "no", text: "No. " + pad(no) })));
     })(no);
     $app.appendChild(grid);
-    if (B) { $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn primary", style: "flex:1", text: locked() ? "提出内容を見る →" : (S.data.depts.some(function (x) { return S.slots[x.id].some(Boolean); }) ? "採点を続ける →" : "採点する →"), onclick: function () { S.mode = "score"; render(); window.scrollTo(0, 0); } }))); return; }
+    if (B) { $app.appendChild(h("div", { class: "sc-bar" }, h("button", { class: "sc-btn primary big", style: "flex:1", text: startLabel, onclick: startScoring }))); return; }
     var s = slots(), bar = h("div", { class: "sc-bar" }, h("div", { class: "sc-slots" }, s.map(function (no, i) {
       return h("div", { class: "sc-slot" + (no ? " f" : "") }, h("b", { text: no ? pad(no) : "—" }), (i + 1) + "位");
     })), h("button", { class: "sc-btn primary", text: locked() ? "結果を見る" : (count() === L ? "確認して提出" : "確認(" + count() + "/" + L + ")"), onclick: function () { S.view = "review"; render(); window.scrollTo(0, 0); } }));
@@ -380,15 +383,20 @@ function judgeMain() {
     dialog("提出の確認", d.name + "部門の採点を提出します。提出後は変更できません(変更には管理者の許可が必要です)。よろしいですか?", [
       { label: "戻る" }, { label: "提出する", primary: true, fn: function () {
         clearTimeout(S.saveT);
+        /* 押した瞬間に完了画面へ切り替える(サーバーの記録は裏で行い、結果が来るまで「記録しています」と表示する。失敗したら確認画面に戻す) */
+        var prev = d.status; d.status = "submitted"; S.sending = true; S.view = "done"; render(); window.scrollTo(0, 0);
+        function fail(msg) { S.sending = false; d.status = prev; S.view = "review"; render(); toast(msg, 6000); }
         api("judge.submit", { dept: d.id, picks: slots().slice() }).then(function (r) {
-          if (r.ok) { d.status = "submitted"; try { localStorage.removeItem(lsKey(d.id)); } catch (e) {} S.view = "done"; render(); window.scrollTo(0, 0); }
-          else { toast(errText(r), 5000); if (r.error === "already_submitted") { d.status = "submitted"; render(); } }
-        }).catch(function () { toast("通信に失敗しました。もう一度お試しください。", 5000); });
+          if (r.ok) { try { localStorage.removeItem(lsKey(d.id)); } catch (e) {} S.sending = false; render(); }
+          else if (r.error === "already_submitted") { S.sending = false; render(); }
+          else fail(errText(r));
+        }).catch(function () { fail("通信に失敗しました。提出は完了していません。もう一度、提出してください。"); });
       } }]);
   }
   function renderDone() {
     var d = dept(), other = S.data.depts.filter(function (x) { return x.id !== d.id && x.status !== "submitted"; })[0];
-    $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: "提出が完了しました" }), h("p", { text: d.name + "部門の採点を受け付けました。ありがとうございました。" }),
+    if (S.sending) { $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: "提出しています…" }), h("p", { text: d.name + "部門の採点を記録しています。そのままお待ちください(画面を閉じないでください)。" }))); return; }
+    $app.appendChild(h("div", { class: "sc-center sc-done" }, h("h2", { text: S.sending ? "提出しています…" : "提出が完了しました" }), h("p", { text: S.sending ? d.name + "部門の採点を記録しています。そのままお待ちください(画面を閉じないでください)。" : d.name + "部門の採点を受け付けました。ありがとうございました。" }),
       other ? h("p", { style: "margin-top:12px;color:#a3182a", text: "「" + other.name + "」部門は、まだ提出されていません。" }) : h("p", { style: "margin-top:12px", text: "すべての部門の提出が完了しました。" + (awardAvail() && !spLocked() ? "続けて、" + awardName() + "を選んでください。" : "") }),
       (!other && awardAvail() && !spLocked()) ? h("button", { class: "sc-btn primary", style: "margin-top:16px", text: "★ " + awardName() + "を選ぶ →", onclick: function () { S.view = "special"; render(); window.scrollTo(0, 0); } }) : null,
       h("div", { class: "sc-row", style: "justify-content:center;margin-top:24px" },
